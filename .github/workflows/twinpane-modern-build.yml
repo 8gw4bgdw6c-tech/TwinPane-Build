@@ -1,0 +1,22 @@
+name: TwinPane modern arm64e build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build TwinPane and Preferences components
+        run: python3 -B modern-twinpane/build_cloud.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TwinPane-modern-arm64e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: modern-twinpane/output/**
+          if-no-files-found: error
+          retention-days: 3
