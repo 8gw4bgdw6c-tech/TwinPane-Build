@@ -5,13 +5,12 @@ on:
     branches:
       - modern-xcode-20261207
     paths:
-      - modern-twinpane/BUILD_ONCE
       - modern-twinpane-preferences-only/TRIGGER
 permissions:
   contents: read
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/modern-xcode-20261207' && github.event.head_commit.message == 'ci: request one approved Intel-runner build')
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 30
     env:
@@ -28,7 +27,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   preferences-only:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/modern-xcode-20261207' && github.event.head_commit.message == 'ci: request one Preferences-only build'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/modern-xcode-20261207'
     runs-on: macos-15-intel
     timeout-minutes: 10
     env:
