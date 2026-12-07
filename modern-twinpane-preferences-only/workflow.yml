@@ -1,0 +1,20 @@
+name: TwinPane Preferences bundle only
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and preserve Preferences bundle
+        run: python3 -B modern-twinpane-preferences-only/capture.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TwinPane-Preferences-only-${{ github.run_id }}-${{ github.run_attempt }}
+          path: modern-twinpane-preferences-only/output/**
+          if-no-files-found: error
+          retention-days: 3
