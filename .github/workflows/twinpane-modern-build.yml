@@ -19,3 +19,16 @@ jobs:
           path: modern-twinpane/output/**
           if-no-files-found: error
           retention-days: 3
+  push-once:
+    if: github.event_name == push
+    runs-on: ubuntu-latest
+    steps:
+      - name: Do nothing
+        run: echo sentinel
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - modern-xcode-20261207
+    paths:
+      - modern-twinpane/BUILD_ONCE
