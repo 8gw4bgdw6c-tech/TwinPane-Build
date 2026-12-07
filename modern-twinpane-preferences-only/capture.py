@@ -28,6 +28,6 @@ assert version and version==(2,0x100300,0x120500),version
 sym=(O/'symbols.stdout').read_text();assert 'TPPreferencesController' in sym
 shutil=None
 import shutil
-shutil.copyfile('TwinPanePreferences',O/'TwinPanePreferences')
+shutil.copyfile(D/'TwinPanePreferences',O/'TwinPanePreferences')
 receipt={'status':'PREFERENCES_BUNDLE_COMPILE_LINK_AND_MACHO_IDENTITY_PASS_NOT_SETTINGS_RUNTIME','source_sha256':hashlib.sha256(SRC.read_bytes()).hexdigest(),'toolchain':{'xcode':(O/'xcode-version.stdout').read_text(),'clang':(O/'compiler-version.stdout').read_text(),'sdk':SDK},'mach_o':{'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'cpu_subtype':hex(h[2]),'filetype':h[3],'build_version':version,'LC_CODE_SIGNATURE':sig},'runtime_executed':False,'installed':False,'signed':False,'package_built':False}
 (O/'READBACK.json').write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt,indent=2))
