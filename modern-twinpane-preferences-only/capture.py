@@ -17,7 +17,7 @@ BASE=[CLANG,'-target','arm64e-apple-ios16.3','-isysroot',SDK,'-fobjc-arc','-fblo
 run('compile',BASE+['-c','TPPreferencesController.m','-o','TPPreferencesController.o'])
 run('link',BASE+['-bundle','TPPreferencesController.o','-framework','UIKit','-framework','Foundation','-framework','CoreFoundation','-Wl,-undefined,dynamic_lookup','-Wl,-no_adhoc_codesign','-o','TwinPanePreferences'])
 run('otool',['/usr/bin/otool','-hvl','TwinPanePreferences']);run('dependencies',['/usr/bin/otool','-L','TwinPanePreferences']);run('symbols',['/usr/bin/nm','-g','TwinPanePreferences'])
-b=Path('TwinPanePreferences').read_bytes();h=struct.unpack_from('<8I',b);assert h[0]==0xfeedfacf and h[1]==0x0100000c and h[2]==0x80000002 and h[3]==8,h[:4]
+b=(D/'TwinPanePreferences').read_bytes();h=struct.unpack_from('<8I',b);assert h[0]==0xfeedfacf and h[1]==0x0100000c and h[2]==0x80000002 and h[3]==8,h[:4]
 pos=32;version=None;sig=False
 for _ in range(h[4]):
  c,n=struct.unpack_from('<II',b,pos);assert n>=8 and pos+n<=32+h[5]
