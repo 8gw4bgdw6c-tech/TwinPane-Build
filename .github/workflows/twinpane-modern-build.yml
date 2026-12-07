@@ -1,6 +1,5 @@
 name: TwinPane modern arm64e build
-on:
-  workflow_dispatch:
+on: [workflow_dispatch]
 permissions:
   contents: read
 jobs:
