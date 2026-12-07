@@ -1,397 +1,331 @@
 {
-  "source": "/var/minis/workspace/TwinPane/build-runs/independent-entry-20261205-1730/next-sdk-prep-1746/stage",
   "files": [
     {
       "path": "build-native.sh",
       "bytes": 5004,
-      "sha256": "a6306699b8b650d12595d4401a89bc62a1247120c66b49db6383779fc9a20257",
-      "mode": "0o644"
+      "sha256": "a6306699b8b650d12595d4401a89bc62a1247120c66b49db6383779fc9a20257"
     },
     {
       "path": "build-preferences.sh",
-      "bytes": 806,
-      "sha256": "5af056f733b332564d4f961445a7c28dd629a765658d7486396295633b3fd8c4",
-      "mode": "0o644"
+      "bytes": 676,
+      "sha256": "8d8fbc1cfbfb4b835e6f38148906c5652e7ca31c6bd00153c4702a7574749c64"
     },
     {
       "path": "layout/DEBIAN/control",
       "bytes": 321,
-      "sha256": "ab06b5731e28139c11fbb8c9f908a5bc2c707374b8de0733ab9f2791197195d9",
-      "mode": "0o644"
+      "sha256": "ab06b5731e28139c11fbb8c9f908a5bc2c707374b8de0733ab9f2791197195d9"
     },
     {
       "path": "layout/Library/MobileSubstrate/DynamicLibraries/TwinPaneComponents.plist",
       "bytes": 286,
-      "sha256": "5607e236ec11e8703fd426a89232ebc41a27fe806356ed4930b15e12595f528b",
-      "mode": "0o644"
+      "sha256": "5607e236ec11e8703fd426a89232ebc41a27fe806356ed4930b15e12595f528b"
     },
     {
       "path": "layout/Library/PreferenceBundles/TwinPanePreferences.bundle/Info.plist",
       "bytes": 683,
-      "sha256": "9f1624d8eb7f7285bf7609887f051316b7c4d35c11e0f4f81224baaa929031a1",
-      "mode": "0o644"
+      "sha256": "9f1624d8eb7f7285bf7609887f051316b7c4d35c11e0f4f81224baaa929031a1"
     },
     {
       "path": "layout/Library/PreferenceLoader/Preferences/TwinPane.plist",
       "bytes": 476,
-      "sha256": "dccb41162a66db9cffc5706e79ed2ab3d69c6f84e248454042dc5b65aaf6e40e",
-      "mode": "0o644"
+      "sha256": "dccb41162a66db9cffc5706e79ed2ab3d69c6f84e248454042dc5b65aaf6e40e"
     },
     {
       "path": "native/TPRuntimeApplications.h",
       "bytes": 1307,
-      "sha256": "13524ab5cbf20c3143b7d0feaf54feed2a0a01ffd80256ead1eab81dad4f5b4e",
-      "mode": "0o644"
+      "sha256": "13524ab5cbf20c3143b7d0feaf54feed2a0a01ffd80256ead1eab81dad4f5b4e"
     },
     {
       "path": "native/TPRuntimeApplications.mm",
       "bytes": 9249,
-      "sha256": "459afbaa5938a3cbd6b3b271638d029657164821c51c4f001b2d9f58adca1255",
-      "mode": "0o644"
+      "sha256": "459afbaa5938a3cbd6b3b271638d029657164821c51c4f001b2d9f58adca1255"
     },
     {
       "path": "native/TPRuntimeSceneCapture.h",
       "bytes": 655,
-      "sha256": "de9d96f28806e07cc21b7c4dddad8c4f0c6a18209841ecad57d1488746ba9142",
-      "mode": "0o644"
+      "sha256": "de9d96f28806e07cc21b7c4dddad8c4f0c6a18209841ecad57d1488746ba9142"
     },
     {
       "path": "native/TPRuntimeSceneCapture.mm",
       "bytes": 8031,
-      "sha256": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388",
-      "mode": "0o644"
+      "sha256": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388"
     },
     {
       "path": "native/TPRuntimeSettingsEntry.mm",
       "bytes": 2880,
-      "sha256": "558ff5dfccac96a8e8dbc5ed92b2d4e33c2de9a83cd531562dce7ef7191aa36d",
-      "mode": "0o644"
+      "sha256": "558ff5dfccac96a8e8dbc5ed92b2d4e33c2de9a83cd531562dce7ef7191aa36d"
     },
     {
       "path": "native/TPRuntimeWindowHook.mm",
       "bytes": 8712,
-      "sha256": "358bac8630aa2e6a0e06b34eda8f42bf7830e2db41376fa6e2618b5f5c79348b",
-      "mode": "0o644"
+      "sha256": "358bac8630aa2e6a0e06b34eda8f42bf7830e2db41376fa6e2618b5f5c79348b"
     },
     {
       "path": "native/TPSceneHost.h",
       "bytes": 6122,
-      "sha256": "3f8a751503408dfe4385f814febd26ee395285b3ec3df9419e9068dbe43b1a66",
-      "mode": "0o644"
+      "sha256": "3f8a751503408dfe4385f814febd26ee395285b3ec3df9419e9068dbe43b1a66"
     },
     {
       "path": "native/TPSceneHost.mm",
       "bytes": 45133,
-      "sha256": "80a12dc29e1421f040f6bec20befd13f7259d24df5df43f8db48c826f3b3378f",
-      "mode": "0o644"
+      "sha256": "80a12dc29e1421f040f6bec20befd13f7259d24df5df43f8db48c826f3b3378f"
     },
     {
       "path": "preferences/TPPreferencesController.m",
       "bytes": 2723,
-      "sha256": "eb1acc2585f1634c0402ccf37625a1fe477fffa2cbe5f4a1b8a0e97b3def71c0",
-      "mode": "0o644"
+      "sha256": "eb1acc2585f1634c0402ccf37625a1fe477fffa2cbe5f4a1b8a0e97b3def71c0"
     },
     {
       "path": "source/TPAspectRatio.swift",
       "bytes": 1977,
-      "sha256": "7425f6a7a38f357fe620af0bc24f8eb364efe02bfa53a6d768c2f90104d2f969",
-      "mode": "0o644"
+      "sha256": "7425f6a7a38f357fe620af0bc24f8eb364efe02bfa53a6d768c2f90104d2f969"
     },
     {
       "path": "source/TPCardContent.swift",
       "bytes": 1729,
-      "sha256": "53ac49d6f37e7d5e9b15b960d6c1dcb7274d303c0743d9a98e60cc6b749740fb",
-      "mode": "0o644"
+      "sha256": "53ac49d6f37e7d5e9b15b960d6c1dcb7274d303c0743d9a98e60cc6b749740fb"
     },
     {
       "path": "source/TPCardHitRegion.swift",
       "bytes": 954,
-      "sha256": "fb2dfae0b6572349bf5ed4ad321c89646b13090c422c527e54ffd810c6248768",
-      "mode": "0o644"
+      "sha256": "fb2dfae0b6572349bf5ed4ad321c89646b13090c422c527e54ffd810c6248768"
     },
     {
       "path": "source/TPCardRenderer.swift",
       "bytes": 22747,
-      "sha256": "f805ba6481db31c929ca728a226bfbdd8d5ede651d8cb2fde7f7138085725ec4",
-      "mode": "0o644"
+      "sha256": "f805ba6481db31c929ca728a226bfbdd8d5ede651d8cb2fde7f7138085725ec4"
     },
     {
       "path": "source/TPCardRootView.swift",
       "bytes": 796,
-      "sha256": "30dd20022c2bcac4ed0f128a6b2af95ab719962c4621fce36cc129e17c8782ec",
-      "mode": "0o644"
+      "sha256": "30dd20022c2bcac4ed0f128a6b2af95ab719962c4621fce36cc129e17c8782ec"
     },
     {
       "path": "source/TPCardViewController.swift",
       "bytes": 21566,
-      "sha256": "ca168831b89446bb23e282cd94d346cd007752f09294909df3728443c4e7dace",
-      "mode": "0o644"
+      "sha256": "ca168831b89446bb23e282cd94d346cd007752f09294909df3728443c4e7dace"
     },
     {
       "path": "source/TPCloseProjection.swift",
       "bytes": 1229,
-      "sha256": "f4b5a69048e8bf8b98c32d5fa6a515937a27956af19c12bd860b2ccd6967c5c9",
-      "mode": "0o644"
+      "sha256": "f4b5a69048e8bf8b98c32d5fa6a515937a27956af19c12bd860b2ccd6967c5c9"
     },
     {
       "path": "source/TPEdgeGestureShape.swift",
       "bytes": 1887,
-      "sha256": "fcec39d8162ea88149475e246614f2a8c25b7523d59458cc9fc074f52431c626",
-      "mode": "0o644"
+      "sha256": "fcec39d8162ea88149475e246614f2a8c25b7523d59458cc9fc074f52431c626"
     },
     {
       "path": "source/TPFirstLaunchRequest.swift",
       "bytes": 2319,
-      "sha256": "e357fc359c28835ca29cc869858406b20c7d8d433638f56124007f2f82b6efc4",
-      "mode": "0o644"
+      "sha256": "e357fc359c28835ca29cc869858406b20c7d8d433638f56124007f2f82b6efc4"
     },
     {
       "path": "source/TPGeometry.c",
       "bytes": 16432,
-      "sha256": "eabe73dd0358afed1abd8b1026ec3262a29cad19c9c217661fc7506adc6814c2",
-      "mode": "0o644"
+      "sha256": "eabe73dd0358afed1abd8b1026ec3262a29cad19c9c217661fc7506adc6814c2"
     },
     {
       "path": "source/TPGeometry.h",
       "bytes": 6715,
-      "sha256": "1f5502ecc68bce532c832c748821d0f3d5406049dd80356bfd40ce07f1e9a1fd",
-      "mode": "0o644"
+      "sha256": "1f5502ecc68bce532c832c748821d0f3d5406049dd80356bfd40ce07f1e9a1fd"
     },
     {
       "path": "source/TPGestureCapture.swift",
       "bytes": 732,
-      "sha256": "94a140a226934f3d87004208ba6b3efc0926ad4c8ca65133f6eafb5549980a5f",
-      "mode": "0o644"
+      "sha256": "94a140a226934f3d87004208ba6b3efc0926ad4c8ca65133f6eafb5549980a5f"
     },
     {
       "path": "source/TPGestureContract.swift",
       "bytes": 1753,
-      "sha256": "771c4949293f1c6c85354d294e14352ccd5b0349e9a418a380a8f2bf6a44ed15",
-      "mode": "0o644"
+      "sha256": "771c4949293f1c6c85354d294e14352ccd5b0349e9a418a380a8f2bf6a44ed15"
     },
     {
       "path": "source/TPHomeTapSequence.swift",
       "bytes": 1744,
-      "sha256": "bb8c23b807f35f640f16f1bad021ddaf3fd1bdf1f0500fabc2fca8b428889a70",
-      "mode": "0o644"
+      "sha256": "bb8c23b807f35f640f16f1bad021ddaf3fd1bdf1f0500fabc2fca8b428889a70"
     },
     {
       "path": "source/TPNativeCanvasView.swift",
       "bytes": 1016,
-      "sha256": "3b5150b0545405c56249e0077c159dcf07ea145b31efde9cfcc06981d86dd5fd",
-      "mode": "0o644"
+      "sha256": "3b5150b0545405c56249e0077c159dcf07ea145b31efde9cfcc06981d86dd5fd"
     },
     {
       "path": "source/TPReferenceStyle.swift",
       "bytes": 1071,
-      "sha256": "7bd5651bec748bf6a07e7cd043560d132124658a9a14a53abae336a500d07abf",
-      "mode": "0o644"
+      "sha256": "7bd5651bec748bf6a07e7cd043560d132124658a9a14a53abae336a500d07abf"
     },
     {
       "path": "source/TPRuntimeEntryHandle.swift",
       "bytes": 1835,
-      "sha256": "6c8666ef8297ae102f435030269af7bb10ec002bba018ff1213c74d05750bb5e",
-      "mode": "0o644"
+      "sha256": "6c8666ef8297ae102f435030269af7bb10ec002bba018ff1213c74d05750bb5e"
     },
     {
       "path": "source/TPRuntimeFirstLaunch.swift",
       "bytes": 6754,
-      "sha256": "fe9fd7b4302686ee87cbad35e54ec7b78b596dfa5b0cac9ae75cb215c3b2da86",
-      "mode": "0o644"
+      "sha256": "fe9fd7b4302686ee87cbad35e54ec7b78b596dfa5b0cac9ae75cb215c3b2da86"
     },
     {
       "path": "source/TPRuntimeLaunchConfiguration.swift",
       "bytes": 3932,
-      "sha256": "fbf95bda1912dfac24c622d11fd41dd6cfe3a1dc9756cc35e3503252e849f1ad",
-      "mode": "0o644"
+      "sha256": "fbf95bda1912dfac24c622d11fd41dd6cfe3a1dc9756cc35e3503252e849f1ad"
     },
     {
       "path": "source/TPRuntimeSettingsEntry.swift",
       "bytes": 3806,
-      "sha256": "cdbd5d70e7a5d0432f892ac055a5105fa0e318e5d5c2452e68cb52c0098d8d65",
-      "mode": "0o644"
+      "sha256": "cdbd5d70e7a5d0432f892ac055a5105fa0e318e5d5c2452e68cb52c0098d8d65"
     },
     {
       "path": "source/TPRuntimeSettingsPresentationController.swift",
       "bytes": 2485,
-      "sha256": "05fa47ca759c701a0c91dcc224ad639c09651f10ad7396c9ea1539de0a73ecf9",
-      "mode": "0o644"
+      "sha256": "05fa47ca759c701a0c91dcc224ad639c09651f10ad7396c9ea1539de0a73ecf9"
     },
     {
       "path": "source/TPRuntimeWindowHost.swift",
       "bytes": 15638,
-      "sha256": "9ca456c331fb3a5129d59a0978a8fc36c887b4e95ac98b34fa1e3ecdfb44ab96",
-      "mode": "0o644"
+      "sha256": "9ca456c331fb3a5129d59a0978a8fc36c887b4e95ac98b34fa1e3ecdfb44ab96"
     },
     {
       "path": "source/TPSceneBindingCompileChecks.swift",
       "bytes": 1303,
-      "sha256": "c36bec975fe925fda0b425662741c83250ad1a6f545ff62bfeba27e7e49059e3",
-      "mode": "0o644"
+      "sha256": "c36bec975fe925fda0b425662741c83250ad1a6f545ff62bfeba27e7e49059e3"
     },
     {
       "path": "source/TPSceneGeometry.swift",
       "bytes": 7907,
-      "sha256": "19601b938dc78ac6cdd89bedbea3b20c175f614e968856fb1f0ca7a429c55173",
-      "mode": "0o644"
+      "sha256": "19601b938dc78ac6cdd89bedbea3b20c175f614e968856fb1f0ca7a429c55173"
     },
     {
       "path": "source/TPWindowConfiguration.swift",
       "bytes": 6482,
-      "sha256": "ab8ddb1d595d16d4e4dd4ae28608248eeff9623d9f9bb19fcf18d8b6c0fb6e74",
-      "mode": "0o644"
+      "sha256": "ab8ddb1d595d16d4e4dd4ae28608248eeff9623d9f9bb19fcf18d8b6c0fb6e74"
     },
     {
       "path": "source/TPWindowModel.swift",
       "bytes": 39208,
-      "sha256": "3a1e4a374e8a96fc7919ed0e7b330f653a847153f0e2d8553dd53dadca263010",
-      "mode": "0o644"
+      "sha256": "3a1e4a374e8a96fc7919ed0e7b330f653a847153f0e2d8553dd53dadca263010"
     },
     {
       "path": "source/TPWindowPreferences.swift",
       "bytes": 12142,
-      "sha256": "3ec0a7fd9c88529f535db26a67088dc48addfee030bb82fbaade55b336bc3425",
-      "mode": "0o644"
+      "sha256": "3ec0a7fd9c88529f535db26a67088dc48addfee030bb82fbaade55b336bc3425"
     },
     {
       "path": "source/TPWindowStackController.swift",
       "bytes": 2327,
-      "sha256": "434c59008c5c39d4716173194d73ad299faf12951cc2c663e20c252f48016a37",
-      "mode": "0o644"
+      "sha256": "434c59008c5c39d4716173194d73ad299faf12951cc2c663e20c252f48016a37"
     },
     {
       "path": "source/TPWindowStackView.swift",
       "bytes": 1188,
-      "sha256": "8d38ecf85fc63d6e1b2c6a8d15417a3cfcfd72d534bf344fd5d09c0963167ccc",
-      "mode": "0o644"
+      "sha256": "8d38ecf85fc63d6e1b2c6a8d15417a3cfcfd72d534bf344fd5d09c0963167ccc"
     },
     {
       "path": "source/TwinPane-Bridging-Header.h",
       "bytes": 146,
-      "sha256": "dfb37bbec9b4c34084b5a061cf8a29499861978f22f5c32207836599296d1608",
-      "mode": "0o644"
+      "sha256": "dfb37bbec9b4c34084b5a061cf8a29499861978f22f5c32207836599296d1608"
     },
     {
       "path": "ui/TPConnectedSettings.swift",
       "bytes": 1924,
-      "sha256": "ea40b587068135cc919382af10c30b33734425479b9ee2f4fdd175b40c933e12",
-      "mode": "0o644"
+      "sha256": "ea40b587068135cc919382af10c30b33734425479b9ee2f4fdd175b40c933e12"
     },
     {
       "path": "ui/TPSettingsCatalog.swift",
       "bytes": 8217,
-      "sha256": "9a6448f925b2f77ab582817af2891630e9843e395dfbeb4b5c64fd9fc80f1758",
-      "mode": "0o644"
+      "sha256": "9a6448f925b2f77ab582817af2891630e9843e395dfbeb4b5c64fd9fc80f1758"
     },
     {
       "path": "ui/TPSettingsComponents.swift",
       "bytes": 8456,
-      "sha256": "fb62d25127ab5625f95de3065bb0e8c429118291c7ae88249fcd5e64d66e6cef",
-      "mode": "0o644"
+      "sha256": "fb62d25127ab5625f95de3065bb0e8c429118291c7ae88249fcd5e64d66e6cef"
     },
     {
       "path": "ui/TPSettingsDock.swift",
       "bytes": 3519,
-      "sha256": "0bc379749dec0cf571e7cab89bdc22637e870a303f67b7c8f3d7f32a66227541",
-      "mode": "0o644"
+      "sha256": "0bc379749dec0cf571e7cab89bdc22637e870a303f67b7c8f3d7f32a66227541"
     },
     {
       "path": "ui/TPSettingsModels.swift",
       "bytes": 7436,
-      "sha256": "17f16e6a351843ea4d9ee3fa3ea3be323c4d6367b157598d1b0279e303f56eb6",
-      "mode": "0o644"
+      "sha256": "17f16e6a351843ea4d9ee3fa3ea3be323c4d6367b157598d1b0279e303f56eb6"
     },
     {
       "path": "ui/TPSettingsOptionRow.swift",
       "bytes": 6399,
-      "sha256": "0729153f9e758103b90fb3bae119f3768638780063c071a5cb8951826fbaafe6",
-      "mode": "0o644"
+      "sha256": "0729153f9e758103b90fb3bae119f3768638780063c071a5cb8951826fbaafe6"
     },
     {
       "path": "ui/TPSettingsRoot.swift",
       "bytes": 11216,
-      "sha256": "ca66ed5bd219fbf46f0f66ce39f9c82445e9e3c776c1dc816aaccfa4c2ada142",
-      "mode": "0o644"
+      "sha256": "ca66ed5bd219fbf46f0f66ce39f9c82445e9e3c776c1dc816aaccfa4c2ada142"
     },
     {
       "path": "ui/TPSettingsStore.swift",
       "bytes": 9845,
-      "sha256": "60d835f1fb7d27cc55975b6410973a3d79ce00dceb7d0fb7a4550920802e5f56",
-      "mode": "0o644"
+      "sha256": "60d835f1fb7d27cc55975b6410973a3d79ce00dceb7d0fb7a4550920802e5f56"
     },
     {
       "path": "ui/Tests/TPCardContentChecks.swift",
       "bytes": 3648,
-      "sha256": "a04cd8486dcae26c49aba445dc97cd77c89adcac48cd1cf733349421c0d99d3f",
-      "mode": "0o644"
+      "sha256": "a04cd8486dcae26c49aba445dc97cd77c89adcac48cd1cf733349421c0d99d3f"
     },
     {
       "path": "ui/Tests/TPEdgeLongPressChecks.swift",
       "bytes": 5461,
-      "sha256": "b78d475437143b053ef47cbeff864251f52b87a72b8b7432c1dd264f92e0d8a2",
-      "mode": "0o644"
+      "sha256": "b78d475437143b053ef47cbeff864251f52b87a72b8b7432c1dd264f92e0d8a2"
     },
     {
       "path": "ui/Tests/TPHapticChecks.swift",
       "bytes": 7010,
-      "sha256": "e7aadd7ccf8c41c3339c3efa37c7cd4f52e2b0201f405f24bc83fafc7d904454",
-      "mode": "0o644"
+      "sha256": "e7aadd7ccf8c41c3339c3efa37c7cd4f52e2b0201f405f24bc83fafc7d904454"
     },
     {
       "path": "ui/Tests/TPHomeDirectionChecks.swift",
       "bytes": 10671,
-      "sha256": "0dac5ce5b2f7783ade227816b88ce939bca7b5b562e77d2a541f238b32f4f3a9",
-      "mode": "0o644"
+      "sha256": "0dac5ce5b2f7783ade227816b88ce939bca7b5b562e77d2a541f238b32f4f3a9"
     },
     {
       "path": "ui/Tests/TPHomeTapChecks.swift",
       "bytes": 10841,
-      "sha256": "170a12328972947fd38b8e00f87bbe51a337ea7f983d518b26637bd36cbfa9bb",
-      "mode": "0o644"
+      "sha256": "170a12328972947fd38b8e00f87bbe51a337ea7f983d518b26637bd36cbfa9bb"
     },
     {
       "path": "ui/Tests/TPMiniChecks.swift",
       "bytes": 12907,
-      "sha256": "cf5ec561c561222f8ef1808a4a5b23d879280fb519ad9518f193159fe0faadec",
-      "mode": "0o644"
+      "sha256": "cf5ec561c561222f8ef1808a4a5b23d879280fb519ad9518f193159fe0faadec"
     },
     {
       "path": "ui/Tests/TPPresentationCaptureChecks.swift",
       "bytes": 12590,
-      "sha256": "8a60a2719aae919c612ad26f21b48b1ecedc804e7731cd01e8d934b5962d8180",
-      "mode": "0o644"
+      "sha256": "8a60a2719aae919c612ad26f21b48b1ecedc804e7731cd01e8d934b5962d8180"
     },
     {
       "path": "ui/Tests/TPRatioSubmissionChecks.swift",
       "bytes": 679,
-      "sha256": "6083ba5f39ff80a0e803f17d725376a8aee7e11b80030f5da124a568371f917a",
-      "mode": "0o644"
+      "sha256": "6083ba5f39ff80a0e803f17d725376a8aee7e11b80030f5da124a568371f917a"
     },
     {
       "path": "ui/Tests/TPSceneTrimChecks.swift",
       "bytes": 9823,
-      "sha256": "f4fb465097a72a110cea965b485a85f820d37f54f466b6bf6daada3664f078ea",
-      "mode": "0o644"
+      "sha256": "f4fb465097a72a110cea965b485a85f820d37f54f466b6bf6daada3664f078ea"
     },
     {
       "path": "ui/Tests/TPSettingsBackendChecks.swift",
       "bytes": 53316,
-      "sha256": "404d13370a6eb6adcf3c8ed760b4fbf7e833e18c2f824d9b577b694a6da89ba4",
-      "mode": "0o644"
+      "sha256": "404d13370a6eb6adcf3c8ed760b4fbf7e833e18c2f824d9b577b694a6da89ba4"
     },
     {
       "path": "ui/Tests/TPSettingsModelChecks.swift",
       "bytes": 3957,
-      "sha256": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
-      "mode": "0o644"
+      "sha256": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd"
     },
     {
       "path": "ui/Tests/TPSettingsModelMain.swift",
       "bytes": 622,
-      "sha256": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b",
-      "mode": "0o644"
+      "sha256": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
     }
   ],
   "file_count": 65,
-  "bytes": 470745
+  "bytes": 470615
 }
