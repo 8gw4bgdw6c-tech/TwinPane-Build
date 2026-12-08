@@ -2,7 +2,7 @@ from pathlib import Path
 import hashlib,json,os,struct,subprocess
 D=Path(__file__).resolve().parent;stage=Path(os.environ['TP_BUILD_STAGE']);O=D/'output';build=stage/'build';rows=[]
 for p in sorted(build.rglob('*')):
- if not p.is_file() or p.suffix not in ['.o','.dylib']:continue
+ if not p.is_file() or (p.suffix not in ['.o','.dylib'] and p.relative_to(build).as_posix() != 'preferences/TwinPanePreferences'):continue
  b=p.read_bytes();assert len(b)>=32;h=struct.unpack_from('<8I',b);assert h[0]==0xfeedfacf and h[1]==0x0100000c and h[2]==0x80000002,(str(p),h[:4])
  pos=32;version=None;signed=False
  for _ in range(h[4]):
