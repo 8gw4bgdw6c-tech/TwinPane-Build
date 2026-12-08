@@ -32,7 +32,7 @@ commands.append(run('sdk-build',['/bin/sh',str(localbuild)],env=env))
 def copy_binaries():
  dest=OUT/'binaries';dest.mkdir(exist_ok=True)
  for p in sorted((stage/'build').rglob('*')):
-  if p.is_file() and p.suffix in ['.o','.dylib']:
+  if p.is_file() and (p.suffix in ['.o','.dylib'] or p.relative_to(stage/'build').as_posix() == 'preferences/TwinPanePreferences'):
    q=dest/p.relative_to(stage/'build');q.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,q)
 copy_binaries()
 core=run('core-macho-inspection',['python3',str(D/'inspect_build.py')],cwd=D,env={**env,'TP_BUILD_STAGE':str(stage)});commands.append(core)
