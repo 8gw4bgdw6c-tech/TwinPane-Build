@@ -3,7 +3,7 @@ import hashlib,json,os,subprocess,tarfile,tempfile,time,shutil
 D=Path(__file__).resolve().parent;OUT=D/'output';OUT.mkdir(exist_ok=True)
 manifest=json.loads((D/'INPUT_MANIFEST.json').read_text());archive=D/'twinpane-stage.tar.gz'
 if not archive.exists():
- chunks=sorted(D.glob('twinpane-stage.tar.gz.b64.*'));assert len(chunks)==3 and [p.name.rsplit('.',1)[-1] for p in chunks]==['000','001','002'];archive.write_bytes(__import__('base64').b64decode(''.join(p.read_text().strip() for p in chunks),validate=True))
+ chunks=sorted(D.glob('twinpane-stage.tar.gz.b64.*'));assert chunks and [p.name.rsplit('.',1)[-1] for p in chunks]==[f'{i:03d}' for i in range(len(chunks))];archive.write_bytes(__import__('base64').b64decode(''.join(p.read_text().strip() for p in chunks),validate=True))
 meta=json.loads((D/'ARCHIVE.json').read_text());assert hashlib.sha256(archive.read_bytes()).hexdigest()==meta['sha256'] and archive.stat().st_size==meta['bytes']
 root=Path(tempfile.mkdtemp(prefix='tp-xcode-build-',dir='/tmp'))
 with tarfile.open(archive,'r:gz') as z:
@@ -13,7 +13,7 @@ with tarfile.open(archive,'r:gz') as z:
 stage=root/'stage'
 for x in manifest['files']:
  p=stage/x['path'];assert p.is_file() and p.stat().st_size==x['bytes'] and hashlib.sha256(p.read_bytes()).hexdigest()==x['sha256']
-assert len([p for p in stage.rglob('*') if p.is_file()])==65
+assert len(manifest['files'])==70 and len([p for p in stage.rglob('*') if p.is_file()])==70
 def run(name,argv,cwd=stage,env=None,check=True):
  t=time.monotonic()
  with (OUT/(name+'.stdout')).open('wb') as so,(OUT/(name+'.stderr')).open('wb') as se:p=subprocess.run(argv,cwd=cwd,env=env,stdout=so,stderr=se,timeout=1200)

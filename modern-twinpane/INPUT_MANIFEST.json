@@ -2,8 +2,8 @@
   "files": [
     {
       "path": "build-native.sh",
-      "bytes": 5004,
-      "sha256": "a6306699b8b650d12595d4401a89bc62a1247120c66b49db6383779fc9a20257"
+      "bytes": 5177,
+      "sha256": "19af4a8ffccd7b704eba6f384052362ee4f7caa0d4049080d82eda8de28e9b30"
     },
     {
       "path": "build-preferences.sh",
@@ -102,8 +102,8 @@
     },
     {
       "path": "source/TPCardViewController.swift",
-      "bytes": 21566,
-      "sha256": "ca168831b89446bb23e282cd94d346cd007752f09294909df3728443c4e7dace"
+      "bytes": 22132,
+      "sha256": "d17a5503c51274eb0efbe0f98994349d638ddfc282518896976dd56489409896"
     },
     {
       "path": "source/TPCloseProjection.swift",
@@ -156,14 +156,19 @@
       "sha256": "7bd5651bec748bf6a07e7cd043560d132124658a9a14a53abae336a500d07abf"
     },
     {
+      "path": "source/TPRingWindowItem.swift",
+      "bytes": 504,
+      "sha256": "7fd1b1310b0f78a05d82a315280a8191675b8eb11cf45e524e11f2cab38fbce8"
+    },
+    {
       "path": "source/TPRuntimeEntryHandle.swift",
       "bytes": 1835,
       "sha256": "6c8666ef8297ae102f435030269af7bb10ec002bba018ff1213c74d05750bb5e"
     },
     {
       "path": "source/TPRuntimeFirstLaunch.swift",
-      "bytes": 6754,
-      "sha256": "fe9fd7b4302686ee87cbad35e54ec7b78b596dfa5b0cac9ae75cb215c3b2da86"
+      "bytes": 7018,
+      "sha256": "871889c13fe1fadb86aa9b93f9a20f4e4b40d3a5374e5b6d1a06888570ec0644"
     },
     {
       "path": "source/TPRuntimeLaunchConfiguration.swift",
@@ -182,8 +187,8 @@
     },
     {
       "path": "source/TPRuntimeWindowHost.swift",
-      "bytes": 15638,
-      "sha256": "9ca456c331fb3a5129d59a0978a8fc36c887b4e95ac98b34fa1e3ecdfb44ab96"
+      "bytes": 16090,
+      "sha256": "1e81ad6967ffe477d5f2b81e7456f4b4150959485d7d5e5e85876e89ce4a2474"
     },
     {
       "path": "source/TPSceneBindingCompileChecks.swift",
@@ -212,8 +217,8 @@
     },
     {
       "path": "source/TPWindowStackController.swift",
-      "bytes": 2327,
-      "sha256": "434c59008c5c39d4716173194d73ad299faf12951cc2c663e20c252f48016a37"
+      "bytes": 3239,
+      "sha256": "8c18fcbfa9a15eae7efebfdf84b6388fd5b56500776d1c35dd49b4557fa494b2"
     },
     {
       "path": "source/TPWindowStackView.swift",
@@ -224,6 +229,26 @@
       "path": "source/TwinPane-Bridging-Header.h",
       "bytes": 146,
       "sha256": "dfb37bbec9b4c34084b5a061cf8a29499861978f22f5c32207836599296d1608"
+    },
+    {
+      "path": "source/TwinPaneRingIcon.swift",
+      "bytes": 2001,
+      "sha256": "98eac5ba078b4f17353c36ac37072d4fa6f8779ceabd483cd9068fd6fa10318d"
+    },
+    {
+      "path": "source/TwinPaneRingItemLayout.swift",
+      "bytes": 2628,
+      "sha256": "47926f60d994d689bdd93c57657724c1f3be8695f478e4f76619015ec914ab00"
+    },
+    {
+      "path": "source/TwinPaneRingItemProjection.swift",
+      "bytes": 1642,
+      "sha256": "18ab0b70a7f8fa11a857451f32ced06549e7b839247de6a528c4e993e86322e6"
+    },
+    {
+      "path": "source/TwinPaneRingWindowIcons.swift",
+      "bytes": 1435,
+      "sha256": "37d9f808c70b5e3c31f54dacd45a8b84890c2f1198f6007bbe3929ebc1a22e0c"
     },
     {
       "path": "ui/TPConnectedSettings.swift",
@@ -326,6 +351,6 @@
       "sha256": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
     }
   ],
-  "file_count": 65,
-  "bytes": 470615
+  "file_count": 70,
+  "bytes": 481192
 }
