@@ -1,0 +1,92 @@
+from pathlib import Path
+import base64,difflib,hashlib,json,os,plistlib,platform,shutil,struct,subprocess,tarfile,tempfile,time,traceback
+D=Path(__file__).resolve().parent; O=D/'simulator-output'; O.mkdir(exist_ok=True)
+B=D; F=D
+sha=lambda b:hashlib.sha256(b).hexdigest()
+commands=[]
+def run(label,argv,**kwargs):
+    started=time.monotonic()
+    with (O/(label+'.stdout')).open('wb') as out,(O/(label+'.stderr')).open('wb') as err:
+        cp=subprocess.run(argv,stdout=out,stderr=err,timeout=kwargs.pop('timeout',180),**kwargs)
+    commands.append({'label':label,'argv':argv,'exit':cp.returncode,'seconds':round(time.monotonic()-started,3)})
+    print(label,cp.returncode,flush=True)
+    if cp.returncode: raise RuntimeError(f'{label} exit={cp.returncode}; see captured diagnostics')
+    return (O/(label+'.stdout')).read_text()
+result={'status':'SIMULATOR_NOT_RUN','product_signing':False,'device_access':False}
+try:
+    m=json.loads((B/'INPUT_MANIFEST.json').read_text());a=json.loads((B/'ARCHIVE.json').read_text())
+    data=base64.b64decode(''.join(p.read_text().strip() for p in sorted(B.glob('twinpane-stage.tar.gz.b64.*'))),validate=True)
+    assert sha(data)==a['sha256']
+    archive=O/'original-source.tar.gz';archive.write_bytes(data)
+    root=Path(tempfile.mkdtemp(prefix='TwinPaneSimCloud-'));S=root/'stage'
+    with tarfile.open(archive,'r:gz') as z:
+        for member in z.getmembers():
+            p=Path(member.name);assert member.isfile() and not p.is_absolute() and '..' not in p.parts
+            dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.extractfile(member).read())
+    assert len(m['stage_files'])==92
+    for n,h in m['stage_files'].items(): assert sha((S/n).read_bytes())==h,n
+    test=S/'ui/Tests/RingOwnedChecks.swift';original=test.read_text()
+    replacements=[('@main\n',''),('static func main() throws {','static func run() throws -> Int {'),
+        ('CommandLine.arguments[1]','FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].path'),
+        ('        print("RING_OWNED_SWIFT_CHECKS_PASS count=\\(count) realSwift=true viewBodyExecuted=false hooks=false")',
+         '        print("RING_OWNED_SWIFT_CHECKS_PASS count=\\(count) realSwift=true viewBodyExecuted=false hooks=false")\n        return count')]
+    transformed=original
+    for before,after in replacements:
+        assert transformed.count(before)==1,before
+        transformed=transformed.replace(before,after)
+    test.write_text(transformed)
+    (O/'TEST_ADAPTATION.diff').write_text(''.join(difflib.unified_diff(original.splitlines(True),transformed.splitlines(True),fromfile='original',tofile='simulator-entry-only')))
+    shutil.copyfile(D/'CloudMain.swift',S/'CloudMain.swift')
+    script=(S/'run-state-tests.sh').read_text();assert sha(script.encode())==m['stage_files']['run-state-tests.sh']
+    assert script.count('command -v ldid >/dev/null\n')==1
+    script=script.split('command -v ldid >/dev/null\n')[0]
+    assert script.count('. ./build-target.sh\n')==1
+    script=script.replace('. ./build-target.sh\n','. ./build-target.sh\nTARGET="$TP_SIM_TARGET"\nexport TARGET\nprintf "SIMULATOR_TARGET=%s\\n" "$TARGET"\n')
+    assert script.count('ui/Tests/RingOwnedChecks.swift build/state-tests/TPGeometry.o')==1
+    script=script.replace('ui/Tests/RingOwnedChecks.swift build/state-tests/TPGeometry.o','ui/Tests/RingOwnedChecks.swift CloudMain.swift build/state-tests/TPGeometry.o')
+    sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
+    version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
+    clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
+    arch=platform.machine();assert arch in ('x86_64','arm64'),arch
+    target=f'{arch}-apple-ios16.0-simulator'
+    script=script.replace('/usr/bin/clang ',clang+' ').replace('/usr/bin/swiftc',str(tool/'swiftc'))
+    (S/'test-simulator.sh').write_text(script);(O/'GENERATED_SCRIPT.sh').write_text(script)
+    run('xcode',['xcodebuild','-version']);run('swift',[str(tool/'swiftc'),'--version'])
+    run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.0','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
+    app=O/'TwinPaneChecks.app';app.mkdir();executable=app/'TwinPaneChecks'
+    shutil.copyfile(S/'build/state-tests/RingOwnedChecks',executable);executable.chmod(0o755)
+    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.0','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{}}
+    (app/'Info.plist').write_bytes(plistlib.dumps(plist,sort_keys=True))
+    run('codesign-simulator-shell',['codesign','--force','--sign','-',str(app)])
+    runtime_info=json.loads(run('runtimes',['xcrun','simctl','list','runtimes','--json']))
+    runtimes=[r for r in runtime_info['runtimes'] if r.get('isAvailable') and r['version']=='18.5' and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-')]
+    assert len(runtimes)==1,runtime_info;runtime=runtimes[0]
+    types=json.loads(run('device-types',['xcrun','simctl','list','devicetypes','--json']))['devicetypes']
+    device_type=next(t for t in types if t['name']=='iPhone 16')
+    udid=run('create',['xcrun','simctl','create','TwinPaneCloudChecks',device_type['identifier'],runtime['identifier']]).strip()
+    result.update({'simulatorUDID':udid,'runtime':runtime,'target':target,'sdk_version':version})
+    run('boot',['xcrun','simctl','boot',udid]);run('bootstatus',['xcrun','simctl','bootstatus',udid,'-b'],timeout=300)
+    run('install',['xcrun','simctl','install',udid,str(app)])
+    run('launch',['xcrun','simctl','launch','--terminate-running-process','--console',udid,plist['CFBundleIdentifier']],timeout=120)
+    container=Path(run('container',['xcrun','simctl','get_app_container',udid,plist['CFBundleIdentifier'],'data']).strip())
+    receipt=container/'Documents/cloud-result.json';raw=receipt.read_bytes();(O/'SIMULATOR_RECEIPT.json').write_bytes(raw)
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>0 and r['mainThread'] and r['simulator'],r
+    assert 'RING_OWNED_SWIFT_CHECKS_PASS count='+str(r['assertions']) in (O/'launch.stdout').read_text()
+    assert r['systemVersion']=='18.5',r
+    preferences=container/'Documents/preferences.json';shutil.copyfile(preferences,O/'preferences.json')
+    shutil.copyfile(S/'build/state-tests/TPGeometry.o',O/'TPGeometry.o')
+    run('macho',['otool','-hv','-l',str(executable)])
+    unchanged={n:h for n,h in m['stage_files'].items() if n!='ui/Tests/RingOwnedChecks.swift'}
+    for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
+    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_92_sources_verified':m['stage_files'],
+        'remaining_91_sources_unchanged':unchanged,'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
+        'assertions_changed':False,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
+except Exception as error:
+    result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})
+    (O/'exception.txt').write_text(traceback.format_exc())
+    raise
+finally:
+    result['commands']=commands
+    result['files']={str(p.relative_to(O)):{'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())} for p in O.rglob('*') if p.is_file() and p.name!='RESULT.json'}
+    (O/'RESULT.json').write_text(json.dumps(result,indent=2)+'\n')
+    print(result['status'],flush=True)
