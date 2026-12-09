@@ -1,4 +1,4 @@
-name: TwinPane current-state modern arm64e build
+name: TwinPane state-test dependency correction
 on:
   workflow_dispatch:
 permissions:
@@ -6,17 +6,17 @@ permissions:
 jobs:
   build:
     runs-on: macos-15-intel
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
-      - name: Compile and link frozen current-state candidate
-        run: python3 -B state-current-cloud/build_cloud.py
+      - name: Compile corrected state-test source closure only
+        run: python3 -B state-tests-cloud/build_tests.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TwinPane-current-state-${{ github.run_id }}-${{ github.run_attempt }}
-          path: state-current-cloud/output/**
+          name: TwinPane-state-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: state-tests-cloud/output/**
           if-no-files-found: error
           retention-days: 3

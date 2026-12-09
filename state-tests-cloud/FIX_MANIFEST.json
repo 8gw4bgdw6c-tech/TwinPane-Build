@@ -1,0 +1,16 @@
+{
+  "base_stage_seal_sha256": "c57f27a9d9eae3c1dd4f64662fc5d29c8ae551c48acf53903d28a444904412b7",
+  "base_test_script_sha256": "62f3fe965ebbb092d250d98390ebc654804013f6ea5a32b36ddf416dc8eef104",
+  "corrected_script_sha256": "bd2ea2d5f357123d4f4dd1cc676bea6c89ad0c38c3715cb757b9ef27e0b34356",
+  "added_exact_real_sources": {
+    "source/TPCardHitRegion.swift": "fb2dfae0b6572349bf5ed4ad321c89646b13090c422c527e54ffd810c6248768",
+    "ui/TPConnectedSettings.swift": "ea40b587068135cc919382af10c30b33734425479b9ee2f4fdd175b40c933e12",
+    "ui/TPSettingsRoot.swift": "ca66ed5bd219fbf46f0f66ce39f9c82445e9e3c776c1dc816aaccfa4c2ada142",
+    "ui/TPSettingsComponents.swift": "fb62d25127ab5625f95de3065bb0e8c429118291c7ae88249fcd5e64d66e6cef",
+    "ui/TPSettingsOptionRow.swift": "0729153f9e758103b90fb3bae119f3768638780063c071a5cb8951826fbaafe6",
+    "ui/TPSettingsDock.swift": "0bc379749dec0cf571e7cab89bdc22637e870a303f67b7c8f3d7f32a66227541"
+  },
+  "only_build_manifest_changed": true,
+  "all_92_base_inputs_unchanged": true,
+  "cloud_test_only": true
+}
