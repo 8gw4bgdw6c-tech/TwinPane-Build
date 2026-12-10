@@ -18,7 +18,7 @@
     "native/TPSceneHost.h": "3f8a751503408dfe4385f814febd26ee395285b3ec3df9419e9068dbe43b1a66",
     "native/TPSceneHost.mm": "80a12dc29e1421f040f6bec20befd13f7259d24df5df43f8db48c826f3b3378f",
     "preferences/TPPreferencesController.m": "eb1acc2585f1634c0402ccf37625a1fe477fffa2cbe5f4a1b8a0e97b3def71c0",
-    "run-state-tests.sh": "4d4dbf0c2cc3ca4fbf50e25679a8930f2726250652883a7764ba9727ff85012a",
+    "run-state-tests.sh": "5e5ee52bc7e7161fb53ae8c28b3527d79e53867ef1a061caadb0bf7fe112d2b3",
     "source/TPAspectRatio.swift": "7425f6a7a38f357fe620af0bc24f8eb364efe02bfa53a6d768c2f90104d2f969",
     "source/TPCardContent.swift": "53ac49d6f37e7d5e9b15b960d6c1dcb7274d303c0743d9a98e60cc6b749740fb",
     "source/TPCardHitRegion.swift": "fb2dfae0b6572349bf5ed4ad321c89646b13090c422c527e54ffd810c6248768",
@@ -46,7 +46,7 @@
     "source/TPRuntimeRingRootView.swift": "af79973ea6d61bd039c3fb0620ebad0b43dba604ca98db46f197b1ee55848880",
     "source/TPRuntimeSettingsEntry.swift": "cdbd5d70e7a5d0432f892ac055a5105fa0e318e5d5c2452e68cb52c0098d8d65",
     "source/TPRuntimeSettingsPresentationController.swift": "05fa47ca759c701a0c91dcc224ad639c09651f10ad7396c9ea1539de0a73ecf9",
-    "source/TPRuntimeWindowHost.swift": "b4b37d6201b76ace16b671a63d07098ba48295bfe453c8ba5f44b737a6c12eea",
+    "source/TPRuntimeWindowHost.swift": "9b743631f4bc566415d3970723b7a922ae270f2cbd15d55e9b058d0707e0402b",
     "source/TPSceneBindingCompileChecks.swift": "c36bec975fe925fda0b425662741c83250ad1a6f545ff62bfeba27e7e49059e3",
     "source/TPSceneGeometry.swift": "19601b938dc78ac6cdd89bedbea3b20c175f614e968856fb1f0ca7a429c55173",
     "source/TPWindowConfiguration.swift": "ab8ddb1d595d16d4e4dd4ae28608248eeff9623d9f9bb19fcf18d8b6c0fb6e74",
@@ -82,7 +82,7 @@
     "ui/TPSettingsOptionRow.swift": "0729153f9e758103b90fb3bae119f3768638780063c071a5cb8951826fbaafe6",
     "ui/TPSettingsRoot.swift": "ca66ed5bd219fbf46f0f66ce39f9c82445e9e3c776c1dc816aaccfa4c2ada142",
     "ui/TPSettingsStore.swift": "eb4975b227eacb422eb4febde6d9293c2f5b566f75b26ef5606650df57c9d26c",
-    "ui/Tests/RingOwnedChecks.swift": "4066a6a6a8ca7fbb07058661e9025927d45ec7a9c9c2baf5e8b6b46d2018bf86",
+    "ui/Tests/RingOwnedChecks.swift": "df2f656b04c02dc5ed082b13bc0107574c4b00fe5283954f58949773fbd62df4",
     "ui/Tests/TPCardContentChecks.swift": "a04cd8486dcae26c49aba445dc97cd77c89adcac48cd1cf733349421c0d99d3f",
     "ui/Tests/TPEdgeLongPressChecks.swift": "b78d475437143b053ef47cbeff864251f52b87a72b8b7432c1dd264f92e0d8a2",
     "ui/Tests/TPHapticChecks.swift": "47ee58ef59acc678e1d5190bf4e7a759a7bf29eedf423ef422b8b69c1e7b9fa7",
@@ -96,5 +96,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "2532471b12c39c26814e8f7d62918fcdc07d3f09f9c0a5a4f8682900e42aba46"
+  "stage_seal_sha256": "64db03e01bfa3e69560317aedb7c1398b70dfe98dc0aaffb3610a73bfbdb5ce0"
 }
