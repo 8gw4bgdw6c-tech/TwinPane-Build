@@ -1,4 +1,4 @@
-name: TwinPane shared ranges owner — arm64e and simulator state checks
+name: TwinPane shared ranges owner correction — arm64e and simulator state checks
 on:
   workflow_dispatch:
 jobs:
