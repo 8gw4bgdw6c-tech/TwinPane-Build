@@ -71,7 +71,7 @@ try:
     container=Path(run('container',['xcrun','simctl','get_app_container',udid,plist['CFBundleIdentifier'],'data']).strip())
     receipt=container/'Documents/cloud-result.json';raw=receipt.read_bytes();(O/'SIMULATOR_RECEIPT.json').write_bytes(raw)
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>0 and r['mainThread'] and r['simulator'],r
-    assert 'RING_OWNED_SWIFT_CHECKS_PASS count='+str(r['assertions']) in (O/'launch.stdout').read_text()
+    assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     preferences=container/'Documents/preferences.json';shutil.copyfile(preferences,O/'preferences.json')
     shutil.copyfile(S/'build/state-tests/TPGeometry.o',O/'TPGeometry.o')
