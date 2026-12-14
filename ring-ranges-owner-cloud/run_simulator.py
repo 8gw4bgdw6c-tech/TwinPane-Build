@@ -70,12 +70,15 @@ try:
     run('launch',['xcrun','simctl','launch','--terminate-running-process','--console',udid,plist['CFBundleIdentifier']],timeout=120)
     container=Path(run('container',['xcrun','simctl','get_app_container',udid,plist['CFBundleIdentifier'],'data']).strip())
     receipt=container/'Documents/cloud-result.json';raw=receipt.read_bytes();(O/'SIMULATOR_RECEIPT.json').write_bytes(raw)
+    for prefix in ('motion','baseline','flat'):
+        for idx in range(11):
+            filename=f'{prefix}-{idx}.png'
+            source=container/'Documents'/filename
+            if source.is_file():shutil.copyfile(source,O/filename)
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>=332 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
-    for idx in range(11):
-        filename=f'motion-{idx}.png'
-        shutil.copyfile(container/'Documents'/filename,O/filename)
+    assert all((O/f'{prefix}-{idx}.png').is_file() for prefix in ('motion','baseline','flat') for idx in range(11))
     preferences=container/'Documents/preferences.json';shutil.copyfile(preferences,O/'preferences.json')
     shutil.copyfile(S/'build/state-tests/TPGeometry.o',O/'TPGeometry.o')
     run('macho',['otool','-hv','-l',str(executable)])
