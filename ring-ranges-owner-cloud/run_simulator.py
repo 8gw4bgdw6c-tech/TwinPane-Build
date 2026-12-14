@@ -75,7 +75,7 @@ try:
             filename=f'{prefix}-{idx}.png'
             source=container/'Documents'/filename
             if source.is_file():shutil.copyfile(source,O/filename)
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>=332 and r['mainThread'] and r['simulator'],r
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>=380 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert all((O/f'{prefix}-{idx}.png').is_file() for prefix in ('motion','baseline','flat') for idx in range(11))
