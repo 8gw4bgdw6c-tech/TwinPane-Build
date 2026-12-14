@@ -23,13 +23,13 @@ try:
         for member in z.getmembers():
             p=Path(member.name);assert member.isfile() and not p.is_absolute() and '..' not in p.parts
             dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.extractfile(member).read())
-    assert len(m['stage_files'])==95
+    assert len(m['stage_files'])==97 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
     for n,h in m['stage_files'].items(): assert sha((S/n).read_bytes())==h,n
     test=S/'ui/Tests/RingOwnedChecks.swift';original=test.read_text()
     replacements=[('@main\n',''),('static func main() throws {','static func run() throws -> Int {'),
         ('CommandLine.arguments[1]','FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].path'),
-        ('        print("RING_OWNED_SWIFT_CHECKS_PASS count=\\(count) realSwift=true viewBodyExecuted=false hooks=false")',
-         '        print("RING_OWNED_SWIFT_CHECKS_PASS count=\\(count) realSwift=true viewBodyExecuted=false hooks=false")\n        return count')]
+        ('        print("RING_OWNED_SWIFT_CHECKS_PASS count=\\(count) realSwift=true canvasHitTests=true hooks=false")',
+         '        print("RING_OWNED_SWIFT_CHECKS_PASS count=\\(count) realSwift=true canvasHitTests=true hooks=false")\n        return count')]
     transformed=original
     for before,after in replacements:
         assert transformed.count(before)==1,before
@@ -49,7 +49,7 @@ try:
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
     arch=platform.machine();assert arch in ('x86_64','arm64'),arch
     target=f'{arch}-apple-ios16.0-simulator'
-    script=script.replace('/usr/bin/clang ',clang+' ').replace('/usr/bin/swiftc',str(tool/'swiftc'))
+    script=script.replace('/usr/bin/clang++',str(tool/'clang++')).replace('/usr/bin/clang ',clang+' ').replace('/usr/bin/swiftc',str(tool/'swiftc'))
     (S/'test-simulator.sh').write_text(script);(O/'GENERATED_SCRIPT.sh').write_text(script)
     run('xcode',['xcodebuild','-version']);run('swift',[str(tool/'swiftc'),'--version'])
     run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.0','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
@@ -70,7 +70,7 @@ try:
     run('launch',['xcrun','simctl','launch','--terminate-running-process','--console',udid,plist['CFBundleIdentifier']],timeout=120)
     container=Path(run('container',['xcrun','simctl','get_app_container',udid,plist['CFBundleIdentifier'],'data']).strip())
     receipt=container/'Documents/cloud-result.json';raw=receipt.read_bytes();(O/'SIMULATOR_RECEIPT.json').write_bytes(raw)
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>0 and r['mainThread'] and r['simulator'],r
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>=265 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     preferences=container/'Documents/preferences.json';shutil.copyfile(preferences,O/'preferences.json')
@@ -78,8 +78,8 @@ try:
     run('macho',['otool','-hv','-l',str(executable)])
     unchanged={n:h for n,h in m['stage_files'].items() if n!='ui/Tests/RingOwnedChecks.swift'}
     for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
-    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_92_sources_verified':m['stage_files'],
-        'other_94_stage_inputs_unchanged':unchanged,'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
+    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_97_sources_verified':m['stage_files'],
+        'other_96_stage_inputs_unchanged':unchanged,'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
         'assertions_changed':False,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
 except Exception as error:
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})
