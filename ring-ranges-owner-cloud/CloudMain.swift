@@ -37,6 +37,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 try renderMotionSamples()
                 try await checkHostedContent(in: window)
                 try await checkLaunchBanner(in: window)
+                try await renderDirectoryRows(in: window, folder: documents)
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "mainThread": Thread.isMainThread, "simulator": true,
                           "systemVersion": UIDevice.current.systemVersion,
@@ -66,6 +67,67 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
             }
         }
         return true
+    }
+}
+
+// Only render local synthetic rows, never a live app directory or a device screen.
+@MainActor
+private func renderDirectoryRows(in window: UIWindow, folder: URL) async throws {
+    guard let parent = window.rootViewController else { throw RingOwnedChecks.Failure.assertion("Missing test host") }
+    let preferences = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 17,
+        customDampingEnabled: false, damping: 1, fourEdges: false)
+    let records = ["示例日历", "星图旅行计划与路线收藏", "山间笔记"].enumerated().map { index, title in
+        TPSettingsApplication(image: nil, title: title, bundleID: "demo.directory.\(index)", isSystem: false,
+            isCustom: false, isEnabled: false, connection: .unconnected("示例"))
+    }
+    let store = try TPSettingsStore(preferences: preferences, applications: records, headerApplicationIDs: [])
+    try store.apply(.setApplicationRatio(bundleID: records[0].bundleID, mode: .custom))
+    try store.apply(.setOption(id: "tidyCustom", value: .flag(true)))
+    guard let option = store.snapshot.options.first(where: { $0.id == "tidyCustom" }),
+          case .toggle(true) = option.control else { throw RingOwnedChecks.Failure.assertion("Missing cleanup row") }
+    for width: CGFloat in [320, 393] {
+        let scale = max(0.85, width / 393)
+        let sample = VStack(alignment: .leading, spacing: 20 * scale) {
+            ForEach([true, false], id: \.self) { custom in
+                TPSettingsGroupCard(title: custom ? "自定义" : "全局", scale: scale) {
+                    ForEach(store.snapshot.applications.filter { $0.isCustom == custom }) { app in
+                        TPSettingsApplicationRow(application: app, scale: scale, onAction: { _ in },
+                            ratioPreferences: store.preferences, onLaunch: {})
+                    }
+                }
+            }
+            TPSettingsGroupCard(title: "其它", scale: scale) {
+                TPSettingsOptionRow(option: option, scale: scale, onAction: { _ in })
+            }
+        }
+        .padding(18 * scale)
+        .frame(width: width, alignment: .leading)
+        .background(TPSettingsPaint.background)
+        .environment(\.colorScheme, .light)
+        let host = UIHostingController(rootView: sample)
+        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
+        parent.addChild(host)
+        let size = host.sizeThatFits(in: CGSize(width: width, height: 700))
+        guard abs(size.width - width) < 0.5, size.height > 0 && size.height < 700 else {
+            throw RingOwnedChecks.Failure.assertion("Rows overflowed at \(width): \(size)")
+        }
+        host.view.frame = CGRect(x: 0, y: 0, width: width, height: ceil(size.height))
+        parent.view.addSubview(host.view)
+        host.didMove(toParent: parent)
+        defer {
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+        }
+        try await Task.sleep(nanoseconds: 160_000_000)
+        host.view.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let image = UIGraphicsImageRenderer(bounds: host.view.bounds, format: format).pngData { context in
+            host.view.layer.render(in: context.cgContext)
+        }
+        try image.write(to: folder.appendingPathComponent("directory-\(Int(width)).png"))
+        print("TWINPANE_DIRECTORY_ROWS width=\(Int(width)) height=\(Int(host.view.bounds.height)) samples=3")
     }
 }
 
