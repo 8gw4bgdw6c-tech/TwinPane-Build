@@ -27,6 +27,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 let count = try RingOwnedChecks.run()
                 try renderMotionSamples()
                 try await checkHostedContent(in: window)
+                try await checkLaunchBanner(in: window)
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "mainThread": Thread.isMainThread, "simulator": true,
                           "systemVersion": UIDevice.current.systemVersion,
@@ -225,4 +226,98 @@ private func checkHostedContent(in window: UIWindow) async throws {
         }
         print("TWINPANE_LOCAL_CARD endpoint=\(phase) sameCanvas=true hit=\(phase != 2)")
     }
+}
+
+// Exercise the mounted card's actual SwiftUI layout and UIViewRepresentable controls.
+@MainActor
+private func checkLaunchBanner(in window: UIWindow) async throws {
+    guard let parent = window.rootViewController else { throw RingOwnedChecks.Failure.assertion("No parent") }
+    let stack = TPWindowStackController()
+    parent.addChild(stack)
+    stack.view.frame = parent.view.bounds
+    parent.view.addSubview(stack.view)
+    stack.didMove(toParent: parent)
+    defer {
+        stack.willMove(toParent: nil)
+        stack.view.removeFromSuperview()
+        stack.removeFromParent()
+    }
+    let preferences = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 18,
+        customDampingEnabled: false, damping: 1.1, fourEdges: true)
+    let config = try TPRuntimeLaunchConfiguration.make(preferences: preferences, orientation: 1,
+        screenBounds: window.screen.bounds, canvasBounds: stack.view.bounds)
+    let app = TPSettingsApplication(image: nil, title: "Local", bundleID: "test.window",
+        isSystem: false, isCustom: false, isEnabled: false, connection: .connected)
+    let card = try TPCardViewController(checkingApplication: app, configuration: config, asIcon: false)
+    try stack.addCard(card)
+    let root = card.view as! TPCardRootView
+    func descendant<T: UIView>(_ type: T.Type, in view: UIView) -> T? {
+        for child in view.subviews {
+            if let result = child as? T { return result }
+            if let result = descendant(type, in: child) { return result }
+        }
+        return nil
+    }
+    func settle() async throws {
+        try await Task.sleep(nanoseconds: 200_000_000)
+        window.layoutIfNeeded()
+        root.layoutIfNeeded()
+    }
+    let token = UUID()
+    card.checkActivity(.launching(token))
+    let start = ProcessInfo.processInfo.systemUptime
+    card.scheduleLaunchNotice()
+    try await settle()
+    guard card.checkedNotice == nil, descendant(UIButton.self, in: root) == nil,
+          let canvas = descendant(TPNativeCanvasView.self, in: root),
+          let native = canvas.subviews.first, native.window === window else {
+        throw RingOwnedChecks.Failure.assertion("Unexpected early feedback or missing live canvas")
+    }
+    while card.checkedNotice == nil && ProcessInfo.processInfo.systemUptime - start < 18 {
+        try await settle()
+    }
+    try await settle()
+    guard card.checkedNotice?.phase == .confirmation, let region = root.hitRegion,
+          let button = descendant(UIButton.self, in: root), button.window === window,
+          button.accessibilityIdentifier == "TwinPane.launch.remove", button.bounds.height >= 44,
+          button.bounds.width >= 44 else { throw RingOwnedChecks.Failure.assertion("Missing timed button or hit region") }
+    let area = button.convert(button.bounds, to: region)
+    let center = CGPoint(x: area.midX, y: area.midY)
+    let corners = [CGPoint(x: area.minX, y: area.minY), CGPoint(x: area.maxX, y: area.minY),
+                   CGPoint(x: area.minX, y: area.maxY), CGPoint(x: area.maxX, y: area.maxY)]
+    func hit(_ local: CGPoint) -> UIView? { window.hitTest(region.convert(local, to: window), with: nil) }
+    let rect = region.contentPath.boundingRect
+    let top = CGPoint(x: rect.midX, y: rect.minY - 6)
+    let bottom = CGPoint(x: rect.midX, y: rect.maxY + 6)
+    let label = CGPoint(x: rect.midX - 35, y: center.y)
+    // With four edges enabled the path fills the outer rounded rectangle behind the canvas.
+    guard corners.allSatisfy({ region.contentPath.contains($0) && rect.insetBy(dx: 2, dy: 2).contains($0) }),
+          !region.contentPath.contains(rect.origin), region.edgePath.contains(top), region.edgePath.contains(bottom),
+          hit(center) === button, hit(label) === native, hit(top) !== button, hit(bottom) !== button,
+          root.hitTest(.zero, with: nil) == nil else {
+        throw RingOwnedChecks.Failure.assertion("Launch banner input mismatch: \(area), \(rect), center=\(String(describing: hit(center))), label=\(String(describing: hit(label)))")
+    }
+    card.checkSceneEvent(token, state: 1)
+    try await settle()
+    guard card.checkedNotice?.phase == .content, let next = descendant(UIButton.self, in: root),
+          next !== button, hit(center) === next else { throw RingOwnedChecks.Failure.assertion("Old control survived phase change") }
+    card.withdrawFloating()
+    try await settle()
+    guard descendant(UIButton.self, in: root) == nil, root.hitTest(root.convert(center, from: region), with: nil) == nil else {
+        throw RingOwnedChecks.Failure.assertion("Hidden launch button intercepted touch")
+    }
+    card.presentFloating(from: nil)
+    try await settle()
+    guard descendant(UIButton.self, in: root) != nil else { throw RingOwnedChecks.Failure.assertion("Missing restored feedback") }
+    card.checkSceneEvent(token, transaction: nil)
+    try await settle()
+    guard card.floatingActivity == .running, descendant(UIButton.self, in: root) == nil,
+          native.superview === canvas, native.window === window, hit(center) === native else {
+        throw RingOwnedChecks.Failure.assertion("Content did not regain the button area")
+    }
+    try stack.removeCard(card)
+    guard card.isRetired, root.superview == nil, native.superview == nil else {
+        throw RingOwnedChecks.Failure.assertion("Banner fixture did not retire")
+    }
+    print("TWINPANE_FEEDBACK_HIT_PASS timer=main button=true content=true sameCanvas=true simulatedScene=true")
 }
