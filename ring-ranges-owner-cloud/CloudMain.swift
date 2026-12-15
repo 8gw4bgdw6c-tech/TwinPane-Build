@@ -300,7 +300,7 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
     let corners = [CGPoint(x: area.minX, y: area.minY), CGPoint(x: area.maxX, y: area.minY),
                    CGPoint(x: area.minX, y: area.maxY), CGPoint(x: area.maxX, y: area.maxY)]
     func hit(_ local: CGPoint) -> UIView? { window.hitTest(region.convert(local, to: window), with: nil) }
-    let rect = region.contentPath.boundingRect
+    let rect = region.contentPath.boundingBoxOfPath
     let top = CGPoint(x: rect.midX, y: rect.minY - 6)
     let bottom = CGPoint(x: rect.midX, y: rect.maxY + 6)
     let label = CGPoint(x: rect.midX - 35, y: center.y)
@@ -335,20 +335,22 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
         let settings = try TPWindowConfiguration(config)
         let radius = settings.cornerRadius * rect.width / settings.referenceSize.width
         let reference = UIBezierPath(roundedRect: rect, cornerRadius: radius)
-        let cgPath = region.contentPath.cgPath
+        let swiftUI = Path(region.contentPath)
         // Compare the old SwiftUI path, the production path and the actual mounted canvas.
         let previous = RoundedRectangle(cornerRadius: radius, style: .circular).path(in: rect)
         for d: CGFloat in [0, 1, 10] {
             let p = CGPoint(x: rect.minX + d, y: rect.minY + d)
             let inside = d == 0 ? originInside : region.contentPath.contains(p)
-            print("TWINPANE_BANNER_PATH offset=\(Int(d)) radius=\(radius) swiftUI=\(inside) cg=\(cgPath.contains(p)) bezier=\(reference.contains(p)) old=\(previous.contains(p)) oldCG=\(previous.cgPath.contains(p))")
+            print("TWINPANE_BANNER_PATH offset=\(Int(d)) radius=\(radius) swiftUI=\(swiftUI.contains(p)) cg=\(inside) bezier=\(reference.contains(p)) old=\(previous.contains(p)) oldCG=\(previous.cgPath.contains(p))")
             for i in 0..<4 {
                 let point = CGPoint(x: i % 2 == 0 ? rect.minX + d : rect.maxX - d,
                                     y: i < 2 ? rect.minY + d : rect.maxY - d)
                 let actual = region.contentPath.contains(point)
                 let mounted = canvas.point(inside: canvas.convert(point, from: region), with: nil)
                 let expected = d == 10
-                let valid = actual == expected && mounted == expected && reference.contains(point) == expected && cgPath.contains(point) == expected
+                let edge = region.edgePath.contains(point)
+                let valid = actual == expected && mounted == expected && reference.contains(point) == expected &&
+                    previous.cgPath.contains(point) == expected && region.contains(point) == (edge || expected)
                 let key = "curve.\(i).\(Int(d))"
                 if !valid { failures.append(key) }
                 print("TWINPANE_CURVE \(key) actual=\(actual) canvas=\(mounted) expected=\(expected) pass=\(valid)")
