@@ -28,7 +28,7 @@
     "source/TPCloseProjection.swift": "dd7ea9ef52dd35dd2399c85a1901f7c92c42e8c51b681d2583156c0b6b7428dd",
     "source/TPEdgeActivationRegions.swift": "4c5ef7fc2a034fb52791c50d5ba90bb1aacd50dd60e890c22d3a9f9b4b0c5d78",
     "source/TPEdgeGestureShape.swift": "fcec39d8162ea88149475e246614f2a8c25b7523d59458cc9fc074f52431c626",
-    "source/TPFirstLaunchRequest.swift": "e357fc359c28835ca29cc869858406b20c7d8d433638f56124007f2f82b6efc4",
+    "source/TPFirstLaunchRequest.swift": "974bf659b33088cef234923fbbdfa0d57c5bc9fd340415752ec96f3474b45768",
     "source/TPFloatingCurrentState.swift": "c89d8f133e222df7b9fdf254deb63ad5f656132ce0f22e314a6c36dab8e94df9",
     "source/TPGeometry.c": "eabe73dd0358afed1abd8b1026ec3262a29cad19c9c217661fc7506adc6814c2",
     "source/TPGeometry.h": "1f5502ecc68bce532c832c748821d0f3d5406049dd80356bfd40ce07f1e9a1fd",
@@ -41,7 +41,7 @@
     "source/TPRingSelectionOwner.swift": "28d7ff69bf71b496b5677d2c9c36381d9f54f9afbc9f891a4f6fc7eab4bb5004",
     "source/TPRingWindowItem.swift": "7fd1b1310b0f78a05d82a315280a8191675b8eb11cf45e524e11f2cab38fbce8",
     "source/TPRuntimeEntryHandle.swift": "6c8666ef8297ae102f435030269af7bb10ec002bba018ff1213c74d05750bb5e",
-    "source/TPRuntimeFirstLaunch.swift": "9c602a75d384d140a37cf41f108cf27c2326006e97d76b8bb070d8e2a9261084",
+    "source/TPRuntimeFirstLaunch.swift": "94b2ff89353327c4299d553cd9a5355e1de300b003f249964db83807a3065524",
     "source/TPRuntimeLaunchConfiguration.swift": "fbf95bda1912dfac24c622d11fd41dd6cfe3a1dc9756cc35e3503252e849f1ad",
     "source/TPRuntimeRingController.swift": "ac40625da2537a160cfed57d4631c2eb51876904dff527089538ae5c9a64a7ae",
     "source/TPRuntimeRingRootView.swift": "bd35de0eff0579e45d6d25a5b5b08955cbead4a848c150c7a0791e58c75f701e",
@@ -82,9 +82,9 @@
     "ui/TPSettingsDock.swift": "aad3e4f110c985f1aa4dfd4fa03089fc840d6e3ea9080e6707583b078cdaa806",
     "ui/TPSettingsModels.swift": "17f16e6a351843ea4d9ee3fa3ea3be323c4d6367b157598d1b0279e303f56eb6",
     "ui/TPSettingsOptionRow.swift": "0729153f9e758103b90fb3bae119f3768638780063c071a5cb8951826fbaafe6",
-    "ui/TPSettingsRoot.swift": "8d29f5284849d8e726b7a3e04e629bbcba35594a225cc8b774677fc23a36b494",
+    "ui/TPSettingsRoot.swift": "d306fb7549b528a7ec3a28d5aff160d1a4002ae19e61c364a1a5aa6896dc3637",
     "ui/TPSettingsStore.swift": "8e6023a0b2b53ece396b37e9a70db1cc2ed68277db2558deb945f9b4319ed740",
-    "ui/Tests/RingOwnedChecks.swift": "90973d0798c6543836873d8cf29a5a95fe35eaa7bc2974665fe0c5047d6f7b43",
+    "ui/Tests/RingOwnedChecks.swift": "39318bc20d156f559ff70a69dfeba2cacbeeafeaf8e2a8234e0010c5ea8f68c4",
     "ui/Tests/TPCardContentChecks.swift": "a04cd8486dcae26c49aba445dc97cd77c89adcac48cd1cf733349421c0d99d3f",
     "ui/Tests/TPEdgeLongPressChecks.swift": "b78d475437143b053ef47cbeff864251f52b87a72b8b7432c1dd264f92e0d8a2",
     "ui/Tests/TPHapticChecks.swift": "47ee58ef59acc678e1d5190bf4e7a759a7bf29eedf423ef422b8b69c1e7b9fa7",
@@ -98,5 +98,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "e8442b0e1030aa21304d86da6aa91da75a46e103e033ce8b8599e4e10f8a4ad1"
+  "stage_seal_sha256": "79d9a127dc4fc3e2f82c72bec672511977f68b5c837aca0fecc2a7f989ecac56"
 }
