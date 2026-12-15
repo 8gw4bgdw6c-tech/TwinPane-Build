@@ -1,6 +1,7 @@
 import UIKit
 import SwiftUI
 import Foundation
+import Darwin
 
 @main
 enum CloudMain {
@@ -21,7 +22,15 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
         window.makeKeyAndVisible()
         self.window = window
         Task { @MainActor in
-            let result: [String: Any]
+            // simctl can return only the launch PID. Keep the app's assertion output in its JSON too.
+            let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let trace = documents.appendingPathComponent("checks.stdout")
+            let console = dup(STDOUT_FILENO)
+            guard console >= 0, freopen(trace.path, "w", stdout) != nil else {
+                perror("CLOUD_TRACE_OPEN_FAILED")
+                exit(2)
+            }
+            var result: [String: Any]
             let code: Int32
             do {
                 let count = try RingOwnedChecks.run()
@@ -38,8 +47,13 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                           "error": String(reflecting: error), "mainThread": Thread.isMainThread]
                 code = 1
             }
+            guard fflush(stdout) == 0, dup2(console, STDOUT_FILENO) >= 0, close(console) == 0 else {
+                perror("CLOUD_TRACE_FLUSH_FAILED")
+                exit(2)
+            }
             do {
-                let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                let output = try String(contentsOf: trace, encoding: .utf8)
+                result["checksOutput"] = output
                 let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
                 try data.write(to: documents.appendingPathComponent("cloud-result.json"), options: .atomic)
                 print(String(data: data, encoding: .utf8)!)
@@ -322,10 +336,23 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
         let radius = settings.cornerRadius * rect.width / settings.referenceSize.width
         let reference = UIBezierPath(roundedRect: rect, cornerRadius: radius)
         let cgPath = region.contentPath.cgPath
+        // Compare the old SwiftUI path, the production path and the actual mounted canvas.
+        let previous = RoundedRectangle(cornerRadius: radius, style: .circular).path(in: rect)
         for d: CGFloat in [0, 1, 10] {
             let p = CGPoint(x: rect.minX + d, y: rect.minY + d)
             let inside = d == 0 ? originInside : region.contentPath.contains(p)
-            print("TWINPANE_BANNER_PATH offset=\(Int(d)) radius=\(radius) swiftUI=\(inside) cg=\(cgPath.contains(p)) bezier=\(reference.contains(p))")
+            print("TWINPANE_BANNER_PATH offset=\(Int(d)) radius=\(radius) swiftUI=\(inside) cg=\(cgPath.contains(p)) bezier=\(reference.contains(p)) old=\(previous.contains(p)) oldCG=\(previous.cgPath.contains(p))")
+            for i in 0..<4 {
+                let point = CGPoint(x: i % 2 == 0 ? rect.minX + d : rect.maxX - d,
+                                    y: i < 2 ? rect.minY + d : rect.maxY - d)
+                let actual = region.contentPath.contains(point)
+                let mounted = canvas.point(inside: canvas.convert(point, from: region), with: nil)
+                let expected = d == 10
+                let valid = actual == expected && mounted == expected && reference.contains(point) == expected && cgPath.contains(point) == expected
+                let key = "curve.\(i).\(Int(d))"
+                if !valid { failures.append(key) }
+                print("TWINPANE_CURVE \(key) actual=\(actual) canvas=\(mounted) expected=\(expected) pass=\(valid)")
+            }
         }
     }
     card.checkSceneEvent(token, state: 1)
