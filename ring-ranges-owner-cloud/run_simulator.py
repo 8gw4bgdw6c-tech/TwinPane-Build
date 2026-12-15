@@ -65,20 +65,39 @@ try:
     device_type=next(t for t in types if t['name']=='iPhone 16')
     udid=run('create',['xcrun','simctl','create','TwinPaneCloudChecks',device_type['identifier'],runtime['identifier']]).strip()
     result.update({'simulatorUDID':udid,'runtime':runtime,'target':target,'sdk_version':version})
-    run('boot',['xcrun','simctl','boot',udid]);run('bootstatus',['xcrun','simctl','bootstatus',udid,'-b'],timeout=300)
+    run('boot',['xcrun','simctl','boot',udid]);run('bootstatus',['xcrun','simctl','bootstatus',udid,'-b'],timeout=480)
     run('install',['xcrun','simctl','install',udid,str(app)])
-    run('launch',['xcrun','simctl','launch','--terminate-running-process','--console',udid,plist['CFBundleIdentifier']],timeout=120)
     container=Path(run('container',['xcrun','simctl','get_app_container',udid,plist['CFBundleIdentifier'],'data']).strip())
-    receipt=container/'Documents/cloud-result.json';raw=receipt.read_bytes();(O/'SIMULATOR_RECEIPT.json').write_bytes(raw)
-    for prefix in ('motion','baseline','flat'):
-        for idx in range(11):
-            filename=f'{prefix}-{idx}.png'
-            source=container/'Documents'/filename
-            if source.is_file():shutil.copyfile(source,O/filename)
+    documents=container/'Documents'
+    if not container.is_absolute() or not container.is_dir():raise RuntimeError('Missing simulator data container')
+    receipt=documents/'cloud-result.json';trace=documents/'checks.stdout'
+    if receipt.exists() or trace.exists():raise RuntimeError('Unexpected prior test output in fresh simulator')
+    started=time.monotonic()
+    try:
+        run('launch',['xcrun','simctl','launch',udid,plist['CFBundleIdentifier']],timeout=180)
+        deadline=time.monotonic()+240
+        while not receipt.is_file():
+            if time.monotonic()>=deadline:raise TimeoutError('No atomic cloud-result.json within 240s of launch')
+            time.sleep(0.5)
+    finally:
+        result['launch_to_collection_seconds']=round(time.monotonic()-started,3)
+        if trace.is_file():
+            progress=trace.read_bytes();(O/'checks.stdout').write_bytes(progress)
+            result['last_progress']=progress.decode('utf-8',errors='replace').splitlines()[-3:]
+            print('Last simulator progress',result['last_progress'],flush=True)
+        if receipt.is_file():shutil.copyfile(receipt,O/'SIMULATOR_RECEIPT.json')
+        for name in [f'{group}-{i}.png' for group in ('motion','baseline','flat') for i in range(11)]+[
+            'carrier-circle.png','carrier-half.png','carrier-quarter.png',
+            'carrier-setting-320.png','carrier-setting-393.png','directory-320.png','directory-393.png']:
+            if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
+    raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
+    assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
+    phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch state motion hosted banner directory carriers settings'.split()],phases
     for marker in ['RING_OWNED_SWIFT_CHECKS_PASS count=591 realSwift=true canvasHitTests=true hooks=false',
                    'TWINPANE_CARRIER_PASS checks=112 centers=90', 'TWINPANE_RATIO_TIDY_PASS checks=14',
                    'TWINPANE_CARRIER_IMAGE name=circle rings=2 items=5',
@@ -89,20 +108,17 @@ try:
     assert [width for width,_ in carrier_rows]==['320','393']
     for shape in ('circle','half','quarter'):
         name=f'carrier-{shape}.png'
-        shutil.copyfile(container/'Documents'/name,O/name)
         image=(O/name).read_bytes()
         assert image[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack_from('>II',image,16)==(720,720),name
     for width in (320,393):
         match=re.search(rf'^TWINPANE_CARRIER_SETTING width={width} height=(\d+) choices=3$',r['checksOutput'],re.M)
         assert match,width
         name=f'carrier-setting-{width}.png'
-        shutil.copyfile(container/'Documents'/name,O/name)
         image=(O/name).read_bytes()
         assert image[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack_from('>II',image,16)==(width*2,int(match.group(1))*2),name
         match=re.search(rf'^TWINPANE_DIRECTORY_ROWS width={width} height=(\d+) samples=3$',r['checksOutput'],re.M)
         assert match,width
         name=f'directory-{width}.png'
-        shutil.copyfile(container/'Documents'/name,O/name)
         image=(O/name).read_bytes()
         assert image[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack_from('>II',image,16)==(width*2,int(match.group(1))*2),name
     assert all((O/f'{prefix}-{idx}.png').is_file() for prefix in ('motion','baseline','flat') for idx in range(11))

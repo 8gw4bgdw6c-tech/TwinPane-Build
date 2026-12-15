@@ -19,28 +19,35 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let trace = documents.appendingPathComponent("checks.stdout")
+        guard freopen(trace.path, "w", stdout) != nil else {
+            perror("CLOUD_TRACE_OPEN_FAILED")
+            exit(2)
+        }
+        setbuf(stdout, nil)
+        print("TWINPANE_PHASE launch")
         let window = UIWindow(frame: UIScreen.main.bounds)
         window.rootViewController = UIViewController()
         window.makeKeyAndVisible()
         self.window = window
         Task { @MainActor in
-            // simctl can return only the launch PID. Keep the app's assertion output in its JSON too.
-            let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            let trace = documents.appendingPathComponent("checks.stdout")
-            let console = dup(STDOUT_FILENO)
-            guard console >= 0, freopen(trace.path, "w", stdout) != nil else {
-                perror("CLOUD_TRACE_OPEN_FAILED")
-                exit(2)
-            }
             var result: [String: Any]
             let code: Int32
             do {
+                print("TWINPANE_PHASE state")
                 let count = try RingOwnedChecks.run()
+                print("TWINPANE_PHASE motion")
                 try renderMotionSamples()
+                print("TWINPANE_PHASE hosted")
                 try await checkHostedContent(in: window)
+                print("TWINPANE_PHASE banner")
                 try await checkLaunchBanner(in: window)
+                print("TWINPANE_PHASE directory")
                 try await renderDirectoryRows(in: window, folder: documents)
+                print("TWINPANE_PHASE carriers")
                 try await renderCarriers(in: window, folder: documents)
+                print("TWINPANE_PHASE settings")
                 try await renderCarrierSettings(in: window, folder: documents)
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "mainThread": self.onMainThread, "simulator": true,
@@ -52,7 +59,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                           "error": String(reflecting: error), "mainThread": self.onMainThread]
                 code = 1
             }
-            guard fflush(stdout) == 0, dup2(console, STDOUT_FILENO) >= 0, close(console) == 0 else {
+            guard fflush(stdout) == 0 else {
                 perror("CLOUD_TRACE_FLUSH_FAILED")
                 exit(2)
             }
@@ -61,8 +68,6 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 result["checksOutput"] = output
                 let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
                 try data.write(to: documents.appendingPathComponent("cloud-result.json"), options: .atomic)
-                print(String(data: data, encoding: .utf8)!)
-                fflush(stdout)
                 exit(code)
             } catch {
                 print("CLOUD_RESULT_WRITE_FAILED \(String(reflecting: error))")
