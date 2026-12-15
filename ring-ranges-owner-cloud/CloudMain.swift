@@ -290,34 +290,72 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
     let top = CGPoint(x: rect.midX, y: rect.minY - 6)
     let bottom = CGPoint(x: rect.midX, y: rect.maxY + 6)
     let label = CGPoint(x: rect.midX - 35, y: center.y)
-    // With four edges enabled the path fills the outer rounded rectangle behind the canvas.
-    guard corners.allSatisfy({ region.contentPath.contains($0) && rect.insetBy(dx: 2, dy: 2).contains($0) }),
-          !region.contentPath.contains(rect.origin), region.edgePath.contains(top), region.edgePath.contains(bottom),
-          hit(center) === button, hit(label) === native, hit(top) !== button, hit(bottom) !== button,
-          root.hitTest(.zero, with: nil) == nil else {
-        throw RingOwnedChecks.Failure.assertion("Launch banner input mismatch: \(area), \(rect), center=\(String(describing: hit(center))), label=\(String(describing: hit(label)))")
+    // Report every predicate from the same samples, even when a different one fails first.
+    var failures: [String] = []
+    func expect(_ name: String, _ ok: Bool) {
+        if !ok { failures.append(name) }
+        print("TWINPANE_BANNER_CHECK \(name)=\(ok)")
+    }
+    let elapsed = ProcessInfo.processInfo.systemUptime - start
+    for (i, point) in corners.enumerated() {
+        expect("corner\(i).path", region.contentPath.contains(point))
+        expect("corner\(i).inset", rect.insetBy(dx: 2, dy: 2).contains(point))
+    }
+    let originInside = region.contentPath.contains(rect.origin)
+    expect("origin.excluded", !originInside)
+    expect("top.edge", region.edgePath.contains(top))
+    expect("bottom.edge", region.edgePath.contains(bottom))
+    do {
+        let centerHit = hit(center), labelHit = hit(label)
+        let topHit = hit(top), bottomHit = hit(bottom)
+        let zeroHit = root.hitTest(.zero, with: nil)
+        expect("center.button", centerHit === button)
+        expect("label.native", labelHit === native)
+        expect("top.clear", topHit !== button)
+        expect("bottom.clear", bottomHit !== button)
+        expect("zero.clear", zeroHit == nil)
+        let zero = region.convert(CGPoint.zero, from: root)
+        let inCanvas = canvas.convert(label, from: region)
+        print("TWINPANE_BANNER_LAYOUT elapsed=\(elapsed) area=\(area) rect=\(rect) top=\(top) bottom=\(bottom) zero=\(zero) zeroEdge=\(region.edgePath.contains(zero)) zeroContent=\(region.contentPath.contains(zero))")
+        print("TWINPANE_BANNER_LABEL point=\(inCanvas) inside=\(canvas.point(inside: inCanvas, with: nil)) parent=\(labelHit === parent.view) stack=\(labelHit === stack.view) canvas=\(labelHit === canvas) mounted=\(native.superview === canvas) inWindow=\(native.window === window)")
+        let settings = try TPWindowConfiguration(config)
+        let radius = settings.cornerRadius * rect.width / settings.referenceSize.width
+        let reference = UIBezierPath(roundedRect: rect, cornerRadius: radius)
+        let cgPath = region.contentPath.cgPath
+        for d: CGFloat in [0, 1, 10] {
+            let p = CGPoint(x: rect.minX + d, y: rect.minY + d)
+            let inside = d == 0 ? originInside : region.contentPath.contains(p)
+            print("TWINPANE_BANNER_PATH offset=\(Int(d)) radius=\(radius) swiftUI=\(inside) cg=\(cgPath.contains(p)) bezier=\(reference.contains(p))")
+        }
     }
     card.checkSceneEvent(token, state: 1)
     try await settle()
-    guard card.checkedNotice?.phase == .content, let next = descendant(UIButton.self, in: root),
-          next !== button, hit(center) === next else { throw RingOwnedChecks.Failure.assertion("Old control survived phase change") }
+    let next = descendant(UIButton.self, in: root)
+    let nextHit = hit(center)
+    expect("phase.content", card.checkedNotice?.phase == .content)
+    expect("phase.visible", next != nil)
+    expect("phase.replaced", next != nil && next !== button)
+    expect("phase.hit", next != nil && nextHit === next)
     card.withdrawFloating()
     try await settle()
-    guard descendant(UIButton.self, in: root) == nil, root.hitTest(root.convert(center, from: region), with: nil) == nil else {
-        throw RingOwnedChecks.Failure.assertion("Hidden launch button intercepted touch")
-    }
+    expect("hidden.absent", descendant(UIButton.self, in: root) == nil)
+    expect("hidden.clear", root.hitTest(root.convert(center, from: region), with: nil) == nil)
     card.presentFloating(from: nil)
     try await settle()
-    guard descendant(UIButton.self, in: root) != nil else { throw RingOwnedChecks.Failure.assertion("Missing restored feedback") }
+    expect("restored.visible", descendant(UIButton.self, in: root) != nil)
     card.checkSceneEvent(token, transaction: nil)
     try await settle()
-    guard card.floatingActivity == .running, descendant(UIButton.self, in: root) == nil,
-          native.superview === canvas, native.window === window, hit(center) === native else {
-        throw RingOwnedChecks.Failure.assertion("Content did not regain the button area")
-    }
+    expect("ready.running", card.floatingActivity == .running)
+    expect("ready.absent", descendant(UIButton.self, in: root) == nil)
+    expect("ready.canvas", native.superview === canvas)
+    expect("ready.window", native.window === window)
+    expect("ready.hit", hit(center) === native)
     try stack.removeCard(card)
-    guard card.isRetired, root.superview == nil, native.superview == nil else {
-        throw RingOwnedChecks.Failure.assertion("Banner fixture did not retire")
+    expect("retired.card", card.isRetired)
+    expect("retired.root", root.superview == nil)
+    expect("retired.native", native.superview == nil)
+    guard failures.isEmpty else {
+        throw RingOwnedChecks.Failure.assertion("Launch banner failed checks: \(failures.joined(separator: ","))")
     }
     print("TWINPANE_FEEDBACK_HIT_PASS timer=main button=true content=true sameCanvas=true simulatedScene=true")
 }
