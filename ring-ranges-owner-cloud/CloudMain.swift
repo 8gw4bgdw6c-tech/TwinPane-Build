@@ -15,6 +15,8 @@ enum CloudMain {
 final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
+    private var onMainThread: Bool { Thread.isMainThread }
+
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let window = UIWindow(frame: UIScreen.main.bounds)
@@ -38,14 +40,16 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 try await checkHostedContent(in: window)
                 try await checkLaunchBanner(in: window)
                 try await renderDirectoryRows(in: window, folder: documents)
+                try await renderCarriers(in: window, folder: documents)
+                try await renderCarrierSettings(in: window, folder: documents)
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
-                          "mainThread": Thread.isMainThread, "simulator": true,
+                          "mainThread": self.onMainThread, "simulator": true,
                           "systemVersion": UIDevice.current.systemVersion,
                           "bundleID": Bundle.main.bundleIdentifier!]
                 code = 0
             } catch {
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_FAILED",
-                          "error": String(reflecting: error), "mainThread": Thread.isMainThread]
+                          "error": String(reflecting: error), "mainThread": self.onMainThread]
                 code = 1
             }
             guard fflush(stdout) == 0, dup2(console, STDOUT_FILENO) >= 0, close(console) == 0 else {
@@ -128,6 +132,103 @@ private func renderDirectoryRows(in window: UIWindow, folder: URL) async throws 
         }
         try image.write(to: folder.appendingPathComponent("directory-\(Int(width)).png"))
         print("TWINPANE_DIRECTORY_ROWS width=\(Int(width)) height=\(Int(host.view.bounds.height)) samples=3")
+    }
+}
+
+// Static UI samples with the production layout and icons on a solid comparison material.
+@MainActor
+private func renderCarriers(in window: UIWindow, folder: URL) async throws {
+    guard let parent = window.rootViewController else { throw RingOwnedChecks.Failure.assertion("Missing host") }
+    let preferences = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 17,
+        customDampingEnabled: false, damping: 1, fourEdges: false)
+    let store = try TPSettingsStore(preferences: preferences, applications: [], headerApplicationIDs: [])
+    let stack = TPWindowStackController()
+    let owner = try TPRingSelectionOwner.initial(settings: store, stack: stack, minimum: 400, maximum: 800)
+    let colors: [UIColor] = [.systemRed, .systemOrange, .systemGreen, .systemBlue, .systemPurple]
+    let items = colors.map { color -> TPRingWindowItem in
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 48)).image { _ in
+            color.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: 48, height: 48), cornerRadius: 11).fill()
+        }
+        return TPRingWindowItem(id: UUID(), bundleID: nil, title: nil, image: image)
+    }
+    for name in ["circle", "half", "quarter"] {
+        try store.apply(.setOption(id: "carrierShape", value: .choice(name)))
+        let ring = owner.ring
+        ring.angleScale = 1
+        let capture = ring.captureIcons()
+        let rotations = owner.presentation.iconRotations(radians: capture.rotationRadians)
+        let layout = TwinPaneRingItemLayout(radius: ring.radius, iconWidth: ring.iconWidth,
+            localSweepDegrees: ring.tailDegree, distributedSweepDegrees: ring.tailDegree)
+        let groups = ring.rebuildRanges(using: layout, itemCount: items.count)
+        let icons = TwinPaneRingWindowIcons(items: items, layout: layout, groups: groups) { item, i, angle, radius in
+            ring.iconParameters(for: item, index: i, polarRadians: angle, polarRadius: radius, capture: capture,
+                firstRotationRadians: rotations.first, counterRotationRadians: rotations.counter, mirrorX: 1, mirrorY: 1)
+        }
+        let view = TwinPaneRingInteractionLayer(material: Color(white: 0.77), ring: ring,
+            angleScale: 1, ringCount: groups.count, scale: 1, dragState: .constant(owner.presentation.dragState),
+            cachedDisplayMinimum: 400, orientationRawValue: 1, isRightEdge: true,
+            registerHitRegion: { _ in }, icons: icons)
+            .frame(width: 360, height: 360).background(Color(white: 0.96)).environment(\.colorScheme, .light)
+        let host = UIHostingController(rootView: view)
+        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
+        parent.addChild(host)
+        host.view.frame = CGRect(x: 0, y: 0, width: 360, height: 360)
+        parent.view.addSubview(host.view)
+        host.didMove(toParent: parent)
+        defer {
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+        }
+        try await Task.sleep(nanoseconds: 160_000_000)
+        host.view.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let png = UIGraphicsImageRenderer(bounds: host.view.bounds, format: format).pngData { context in
+            host.view.layer.render(in: context.cgContext)
+        }
+        try png.write(to: folder.appendingPathComponent("carrier-\(name).png"))
+        print("TWINPANE_CARRIER_IMAGE name=\(name) rings=\(groups.count) items=\(items.count)")
+    }
+    withExtendedLifetime(stack) {}
+}
+
+@MainActor
+private func renderCarrierSettings(in window: UIWindow, folder: URL) async throws {
+    guard let parent = window.rootViewController else { throw RingOwnedChecks.Failure.assertion("Missing host") }
+    let preferences = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 17,
+        customDampingEnabled: false, damping: 1, fourEdges: false)
+    let store = try TPSettingsStore(preferences: preferences, applications: [], headerApplicationIDs: [])
+    guard let option = store.snapshot.options.first(where: { $0.id == "carrierShape" }),
+          case let .choices(selected, choices) = option.control,
+          option.connection.isConnected, selected == "circle", choices.map(\.id) == ["circle", "half", "quarter"] else {
+        throw RingOwnedChecks.Failure.assertion("Carrier setting controls or default changed")
+    }
+    for width: CGFloat in [320, 393] {
+        let scale = max(0.85, width / 393)
+        let sample = TPSettingsOptionRow(option: option, scale: scale, onAction: { _ in })
+            .padding(.horizontal, 12 * scale).frame(width: width, alignment: .leading)
+            .background(TPSettingsPaint.background).environment(\.colorScheme, .light)
+        let host = UIHostingController(rootView: sample)
+        if #available(iOS 16.4, *) { host.safeAreaRegions = [] }
+        parent.addChild(host)
+        let size = host.sizeThatFits(in: CGSize(width: width, height: 120))
+        guard abs(size.width - width) < 0.5, size.height >= 44, size.height < 120 else {
+            throw RingOwnedChecks.Failure.assertion("Carrier choices overflow at \(width): \(size)")
+        }
+        host.view.frame = CGRect(x: 0, y: 0, width: width, height: ceil(size.height))
+        parent.view.addSubview(host.view)
+        host.didMove(toParent: parent)
+        defer { host.willMove(toParent: nil); host.view.removeFromSuperview(); host.removeFromParent() }
+        try await Task.sleep(nanoseconds: 160_000_000)
+        host.view.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat(); format.scale = 2
+        let png = UIGraphicsImageRenderer(bounds: host.view.bounds, format: format).pngData { context in
+            host.view.layer.render(in: context.cgContext)
+        }
+        try png.write(to: folder.appendingPathComponent("carrier-setting-\(Int(width)).png"))
+        print("TWINPANE_CARRIER_SETTING width=\(Int(width)) height=\(Int(host.view.bounds.height)) choices=3")
     }
 }
 

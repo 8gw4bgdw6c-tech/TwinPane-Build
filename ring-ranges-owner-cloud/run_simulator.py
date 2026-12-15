@@ -1,5 +1,5 @@
 from pathlib import Path
-import base64,difflib,hashlib,json,os,plistlib,platform,shutil,struct,subprocess,tarfile,tempfile,time,traceback
+import base64,difflib,hashlib,json,os,plistlib,platform,re,shutil,struct,subprocess,tarfile,tempfile,time,traceback
 D=Path(__file__).resolve().parent; O=D/'simulator-output'; O.mkdir(exist_ok=True)
 B=D; F=D
 sha=lambda b:hashlib.sha256(b).hexdigest()
@@ -75,12 +75,36 @@ try:
             filename=f'{prefix}-{idx}.png'
             source=container/'Documents'/filename
             if source.is_file():shutil.copyfile(source,O/filename)
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>=380 and r['mainThread'] and r['simulator'],r
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
+    lines=r['checksOutput'].splitlines()
+    for marker in ['RING_OWNED_SWIFT_CHECKS_PASS count=591 realSwift=true canvasHitTests=true hooks=false',
+                   'TWINPANE_CARRIER_PASS checks=112 centers=90', 'TWINPANE_RATIO_TIDY_PASS checks=14',
+                   'TWINPANE_CARRIER_IMAGE name=circle rings=2 items=5',
+                   'TWINPANE_CARRIER_IMAGE name=half rings=2 items=5',
+                   'TWINPANE_CARRIER_IMAGE name=quarter rings=2 items=5']:
+        assert lines.count(marker)==1,(marker,lines)
+    carrier_rows=re.findall(r'^TWINPANE_CARRIER_SETTING width=(\d+) height=(\d+) choices=3$',r['checksOutput'],re.M)
+    assert [width for width,_ in carrier_rows]==['320','393']
+    for shape in ('circle','half','quarter'):
+        name=f'carrier-{shape}.png'
+        shutil.copyfile(container/'Documents'/name,O/name)
+        image=(O/name).read_bytes()
+        assert image[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack_from('>II',image,16)==(720,720),name
     for width in (320,393):
+        match=re.search(rf'^TWINPANE_CARRIER_SETTING width={width} height=(\d+) choices=3$',r['checksOutput'],re.M)
+        assert match,width
+        name=f'carrier-setting-{width}.png'
+        shutil.copyfile(container/'Documents'/name,O/name)
+        image=(O/name).read_bytes()
+        assert image[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack_from('>II',image,16)==(width*2,int(match.group(1))*2),name
+        match=re.search(rf'^TWINPANE_DIRECTORY_ROWS width={width} height=(\d+) samples=3$',r['checksOutput'],re.M)
+        assert match,width
         name=f'directory-{width}.png'
         shutil.copyfile(container/'Documents'/name,O/name)
+        image=(O/name).read_bytes()
+        assert image[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack_from('>II',image,16)==(width*2,int(match.group(1))*2),name
     assert all((O/f'{prefix}-{idx}.png').is_file() for prefix in ('motion','baseline','flat') for idx in range(11))
     preferences=container/'Documents/preferences.json';shutil.copyfile(preferences,O/'preferences.json')
     shutil.copyfile(S/'build/state-tests/TPGeometry.o',O/'TPGeometry.o')
