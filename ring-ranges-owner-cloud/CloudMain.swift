@@ -41,6 +41,8 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 try renderMotionSamples()
                 print("TWINPANE_PHASE hosted")
                 try await checkHostedContent(in: window)
+                print("TWINPANE_PHASE destination")
+                try await checkOwnedDestination(in: window)
                 print("TWINPANE_PHASE banner")
                 try await checkLaunchBanner(in: window)
                 print("TWINPANE_PHASE directory")
@@ -555,4 +557,151 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
         throw RingOwnedChecks.Failure.assertion("Launch banner failed checks: \(failures.joined(separator: ","))")
     }
     print("TWINPANE_FEEDBACK_HIT_PASS timer=main button=true content=true sameCanvas=true simulatedScene=true")
+}
+
+// Real cards in one UIWindow. Only the private Scene, action type and presentation
+// objects are simulated. No incoming service request is captured in the simulator.
+@MainActor
+private func checkOwnedDestination(in window: UIWindow) async throws {
+    guard let parent = window.rootViewController else { throw RingOwnedChecks.Failure.assertion("No host") }
+    let stack = TPWindowStackController()
+    parent.addChild(stack)
+    stack.view.frame = parent.view.bounds
+    parent.view.addSubview(stack.view)
+    stack.didMove(toParent: parent)
+    defer {
+        stack.willMove(toParent: nil)
+        stack.view.removeFromSuperview()
+        stack.removeFromParent()
+    }
+    var checks = 0
+    func expect(_ value: Bool, _ label: String) throws {
+        guard value else { throw RingOwnedChecks.Failure.assertion("destination: \(label)") }
+        checks += 1
+        print("TWINPANE_DESTINATION_CASE \(label)")
+    }
+    let nativeErrors = ["unsupported-action": 11, "active-without-hosting": 8,
+        "not-active-presenter": 8, "presenter-scene-changed": 8, "scene-invalid": 3,
+        "scene-inactive": 3, "content-pending": 3, "client-changed": 3,
+        "wrong-action-instance": 9, "reentrant-owner-change": 12]
+    func reject(_ label: String, _ operation: () throws -> Void) throws {
+        do { try operation() }
+        catch TPConfigurationError.invalid where nativeErrors[label] == nil {
+            try expect(true, label); return
+        }
+        catch let error as NSError where error.domain == "com.twinpane.native.scene-host" &&
+            nativeErrors[label] == error.code {
+            try expect(true, label); return
+        }
+        throw RingOwnedChecks.Failure.assertion("Unexpectedly accepted \(label)")
+    }
+    let preferences = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 18,
+        customDampingEnabled: false, damping: 1.1, fourEdges: true)
+    let config = try TPRuntimeLaunchConfiguration.make(preferences: preferences, orientation: 1,
+        screenBounds: window.bounds, canvasBounds: window.bounds)
+    let id = "demo.destination"
+    let app = TPSettingsApplication(image: nil, title: id, bundleID: id, isSystem: false,
+        isCustom: false, isEnabled: false, connection: .connected)
+    func mount(_ scene: TPActionSceneFixture) throws -> TPCardViewController {
+        try stack.beginSceneMount(scene)
+        defer { stack.finishSceneMount(scene) }
+        scene.clientBundle = id
+        scene.isValid = true
+        scene.isActive = true
+        scene.contentState = 2
+        scene.listed = true
+        scene.hosting = true
+        let native = try scene.makeTestHost()
+        let card = try TPCardViewController(checkingApplication: app, configuration: config,
+            asIcon: false, checkingHost: native)
+        try stack.addCard(card)
+        card.checkActivity(.running)
+        return card
+    }
+    let first = TPActionSceneFixture(), second = TPActionSceneFixture()
+    try stack.beginSceneMount(first)
+    try reject("reentrant-mount") { try stack.beginSceneMount(first) }
+    stack.finishSceneMount(first)
+    let a = try mount(first), b = try mount(second)
+    try reject("already-mounted") { try stack.beginSceneMount(first) }
+    try await Task.sleep(nanoseconds: 150_000_000)
+    let action = NSObject()
+    var current = true, replies = 0
+    func prepare(_ scene: TPActionSceneFixture, _ card: TPCardViewController,
+                 _ payload: NSObject) throws -> @MainActor () throws -> Void {
+        try stack.prepareOwnedAction(payload, scene: scene, cardID: card.floatingID,
+            bundleID: id, in: window, whileCurrent: { current }, onSceneUpdate: { replies += 1 })
+    }
+    try reject("same-bundle-wrong-card") { _ = try prepare(first, b, action) }
+    try reject("unheld-scene") { _ = try prepare(TPActionSceneFixture(), a, action) }
+    let stale = try prepare(first, a, action)
+    current = false
+    try reject("owner-changed") { try stale() }
+    current = true
+    try reject("stale-retry") { try stale() }
+    try reject("unsupported-action") { try prepare(first, a, NSString(string: "test"))() }
+    first.hosting = false
+    try reject("active-without-hosting") { try prepare(first, a, action)() }
+    first.hosting = true
+    first.listed = false
+    try reject("not-active-presenter") { try prepare(first, a, action)() }
+    first.listed = true
+    first.wrongPresenter = true
+    try reject("presenter-scene-changed") { try prepare(first, a, action)() }
+    first.wrongPresenter = false
+    first.isValid = false
+    try reject("scene-invalid") { try prepare(first, a, action)() }
+    first.isValid = true
+    first.isActive = false
+    try reject("scene-inactive") { try prepare(first, a, action)() }
+    first.isActive = true
+    first.contentState = 1
+    try reject("content-pending") { try prepare(first, a, action)() }
+    first.contentState = 2
+    first.clientBundle = "demo.changed"
+    try reject("client-changed") { try prepare(first, a, action)() }
+    first.clientBundle = id
+    first.rejectReadback = true
+    try reject("wrong-action-instance") { try prepare(first, a, action)() }
+    first.rejectReadback = false
+    first.duringReadback = { current = false }
+    try reject("reentrant-owner-change") { try prepare(first, a, action)() }
+    first.duringReadback = nil
+    current = true
+    try expect(first.submissions == 0 && second.submissions == 0, "no-submit-on-rejection")
+    let submit = try prepare(first, a, action)
+    let concurrent = try prepare(first, a, action)
+    try submit()
+    try expect(first.submissions == 1 && first.delivered === action && replies == 0 &&
+        second.submissions == 0, "exact-delivery")
+    try reject("duplicate-commit") { try submit() }
+    try reject("parallel-submission") { try concurrent() }
+    guard let reply = first.reply else { throw RingOwnedChecks.Failure.assertion("Missing Scene block") }
+    reply()
+    reply()
+    try await Task.sleep(nanoseconds: 30_000_000)
+    try expect(replies == 1 && first.submissions == 1, "duplicate-reply")
+    let delayed = try prepare(first, a, action)
+    try prepare(first, a, action)()
+    reply()
+    try await Task.sleep(nanoseconds: 30_000_000)
+    try reject("old-reply-during-new-flight") { _ = try prepare(first, a, action) }
+    guard let late = first.reply else { throw RingOwnedChecks.Failure.assertion("Missing delayed reply") }
+    try stack.removeCard(a)
+    let replacement = try mount(first)
+    try await Task.sleep(nanoseconds: 150_000_000)
+    try reject("retired-card-same-scene") { try delayed() }
+    try reject("old-card-id") { _ = try prepare(first, a, action) }
+    late()
+    try await Task.sleep(nanoseconds: 30_000_000)
+    try expect(replies == 1 && first.submissions == 2 && second.submissions == 0,
+        "no-late-reply-to-successor")
+    try prepare(second, b, action)()
+    try expect(second.submissions == 1 && second.delivered === action && first.submissions == 2,
+        "second-window-independent")
+    first.reply = nil
+    second.reply = nil
+    try stack.removeCard(replacement)
+    try stack.removeCard(b)
+    print("TWINPANE_OWNED_DESTINATION_PASS checks=\(checks) simulatedScene=true")
 }

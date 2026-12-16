@@ -97,7 +97,16 @@ try:
     assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch state motion hosted banner directory carriers settings'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch state motion hosted destination banner directory carriers settings'.split()],phases
+    endpoints = [line.split(' ', 1)[1] for line in lines if line.startswith('TWINPANE_DESTINATION_CASE ')]
+    expected = ('reentrant-mount already-mounted same-bundle-wrong-card unheld-scene owner-changed '
+                'stale-retry unsupported-action active-without-hosting not-active-presenter presenter-scene-changed '
+                'scene-invalid scene-inactive content-pending client-changed wrong-action-instance reentrant-owner-change '
+                'no-submit-on-rejection exact-delivery duplicate-commit parallel-submission duplicate-reply '
+                'old-reply-during-new-flight retired-card-same-scene old-card-id no-late-reply-to-successor '
+                'second-window-independent').split()
+    assert endpoints==expected and len(endpoints)==26,endpoints
+    assert lines.count('TWINPANE_OWNED_DESTINATION_PASS checks=26 simulatedScene=true')==1
     for marker in ['RING_OWNED_SWIFT_CHECKS_PASS count=591 realSwift=true canvasHitTests=true hooks=false',
                    'TWINPANE_CARRIER_PASS checks=112 centers=90', 'TWINPANE_RATIO_TIDY_PASS checks=14',
                    'TWINPANE_CARRIER_IMAGE name=circle rings=2 items=5',
