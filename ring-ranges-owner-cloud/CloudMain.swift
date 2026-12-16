@@ -703,5 +703,87 @@ private func checkOwnedDestination(in window: UIWindow) async throws {
     second.reply = nil
     try stack.removeCard(replacement)
     try stack.removeCard(b)
+
+    // Direct native gate coverage: mutate only after the first full validation.
+    // These stand-ins do not establish private Scene or incoming-result semantics.
+    let destination = TPActionSceneFixture()
+    func resetNativeDestination() {
+        destination.clientBundle = id
+        destination.isValid = true
+        destination.isActive = true
+        destination.contentState = 2
+        destination.listed = true
+        destination.hosting = true
+        destination.wrongPresenter = false
+        destination.rejectReadback = false
+        destination.duringReadback = nil
+        destination.delivered = nil
+        destination.reply = nil
+    }
+    resetNativeDestination()
+    let native = try destination.makeTestHost()
+    defer {
+        destination.reply = nil
+        native.close()
+    }
+    func rejectNativeGate(_ label: String, code: Int, gate: () -> Bool) throws {
+        resetNativeDestination()
+        defer { resetNativeDestination() }
+        let before = destination.submissions
+        var gateCalls = 0, localReplies = 0
+        do {
+            try native.submit(action: action, to: destination, bundleID: id, beforeSubmission: {
+                gateCalls += 1
+                return gate()
+            }, completion: { localReplies += 1 })
+        } catch let error as NSError where error.domain == "com.twinpane.native.scene-host" &&
+            error.code == code {
+            try expect(gateCalls == 1 && destination.submissions == before &&
+                destination.delivered == nil && destination.reply == nil && localReplies == 0, label)
+            return
+        }
+        throw RingOwnedChecks.Failure.assertion("Unexpectedly dispatched native gate case: \(label)")
+    }
+    try rejectNativeGate("native-post-gate-hosting", code: 8) {
+        destination.hosting = false
+        return true
+    }
+    try rejectNativeGate("native-post-gate-inactive", code: 3) {
+        destination.isActive = false
+        return true
+    }
+    try rejectNativeGate("native-post-gate-invalid", code: 3) {
+        destination.isValid = false
+        return true
+    }
+    try rejectNativeGate("native-post-gate-client-changed", code: 3) {
+        destination.clientBundle = "demo.changed.after-gate"
+        return true
+    }
+    try rejectNativeGate("native-post-gate-presenter-changed", code: 8) {
+        destination.wrongPresenter = true
+        return true
+    }
+    try rejectNativeGate("native-gate-rejected", code: 12) {
+        destination.hosting = false
+        return false
+    }
+    resetNativeDestination()
+    let before = destination.submissions
+    var gateCalls = 0, localReplies = 0
+    try native.submit(action: action, to: destination, bundleID: id, beforeSubmission: {
+        gateCalls += 1
+        return true
+    }, completion: { localReplies += 1 })
+    try expect(gateCalls == 1 && destination.submissions == before + 1 &&
+        destination.delivered === action && destination.reply != nil && localReplies == 0,
+        "native-gate-admitted-dispatch")
+    guard let localReply = destination.reply else {
+        throw RingOwnedChecks.Failure.assertion("Missing local native Scene callback")
+    }
+    localReply()
+    try expect(localReplies == 1 && destination.submissions == before + 1,
+        "native-local-callback")
+    resetNativeDestination()
     print("TWINPANE_OWNED_DESTINATION_PASS checks=\(checks) simulatedScene=true")
 }

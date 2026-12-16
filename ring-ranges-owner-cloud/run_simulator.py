@@ -104,9 +104,9 @@ try:
                 'scene-invalid scene-inactive content-pending client-changed wrong-action-instance reentrant-owner-change '
                 'no-submit-on-rejection exact-delivery duplicate-commit parallel-submission duplicate-reply '
                 'old-reply-during-new-flight retired-card-same-scene old-card-id no-late-reply-to-successor '
-                'second-window-independent').split()
-    assert endpoints==expected and len(endpoints)==26,endpoints
-    assert lines.count('TWINPANE_OWNED_DESTINATION_PASS checks=26 simulatedScene=true')==1
+                'second-window-independent native-post-gate-hosting native-post-gate-inactive native-post-gate-invalid native-post-gate-client-changed native-post-gate-presenter-changed native-gate-rejected native-gate-admitted-dispatch native-local-callback').split()
+    assert endpoints==expected and len(endpoints)==34,endpoints
+    assert lines.count('TWINPANE_OWNED_DESTINATION_PASS checks=34 simulatedScene=true')==1
     for marker in ['RING_OWNED_SWIFT_CHECKS_PASS count=591 realSwift=true canvasHitTests=true hooks=false',
                    'TWINPANE_CARRIER_PASS checks=112 centers=90', 'TWINPANE_RATIO_TIDY_PASS checks=14',
                    'TWINPANE_CARRIER_IMAGE name=circle rings=2 items=5',
