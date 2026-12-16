@@ -627,10 +627,14 @@ private func checkOwnedDestination(in window: UIWindow) async throws {
     try await Task.sleep(nanoseconds: 150_000_000)
     let action = NSObject()
     var current = true, replies = 0
+    // Every call to this helper represents a separate request unless the producer
+    // explicitly supplies the same live object for another preparation attempt.
     func prepare(_ scene: TPActionSceneFixture, _ card: TPCardViewController,
-                 _ payload: NSObject) throws -> @MainActor () throws -> Void {
-        try stack.prepareOwnedAction(payload, scene: scene, cardID: card.floatingID,
-            bundleID: id, in: window, whileCurrent: { current }, onSceneUpdate: { replies += 1 })
+                 _ payload: NSObject, request: NSObject = NSObject()) throws -> @MainActor () throws -> Void {
+        try TPRuntimeWindowHost.prepareOnce(for: request) {
+            try stack.prepareOwnedAction(payload, scene: scene, cardID: card.floatingID,
+                bundleID: id, in: window, whileCurrent: { current }, onSceneUpdate: { replies += 1 })
+        }
     }
     try reject("same-bundle-wrong-card") { _ = try prepare(first, b, action) }
     try reject("unheld-scene") { _ = try prepare(TPActionSceneFixture(), a, action) }
@@ -785,5 +789,72 @@ private func checkOwnedDestination(in window: UIWindow) async throws {
     try expect(localReplies == 1 && destination.submissions == before + 1,
         "native-local-callback")
     resetNativeDestination()
+
+    // Same live producer request, even when a different card or resolver is offered.
+    func duplicate(_ label: String, _ operation: () throws -> Void) throws {
+        do { try operation() }
+        catch TPRuntimeWindowHost.ActionRequestError.duplicateRequest {
+            try expect(true, label)
+            return
+        }
+        throw RingOwnedChecks.Failure.assertion("Expected duplicate request for \(label)")
+    }
+    let sceneA = TPActionSceneFixture(), sceneB = TPActionSceneFixture()
+    let cardA = try mount(sceneA), cardB = try mount(sceneB)
+    try await Task.sleep(nanoseconds: 150_000_000)
+    let same = NSMutableString(string: "request"), different = NSMutableString(string: "request")
+    try expect(same !== different && same.isEqual(different), "request-equal-distinct")
+    let initialReplies = replies
+    let send = try prepare(sceneA, cardA, action, request: same)
+    try duplicate("request-before-submit") { _ = try prepare(sceneA, cardA, action, request: same) }
+    try duplicate("request-other-destination") { _ = try prepare(sceneB, cardB, NSObject(), request: same) }
+    try send()
+    guard let firstReply = sceneA.reply else { throw RingOwnedChecks.Failure.assertion("Missing request reply") }
+    firstReply()
+    try await Task.sleep(nanoseconds: 30_000_000)
+    try expect(replies == initialReplies + 1 && sceneA.submissions == 1 && sceneB.submissions == 0,
+        "request-first-only")
+    try duplicate("request-after-reply") { _ = try prepare(sceneA, cardA, action, request: same) }
+    try prepare(sceneA, cardA, action, request: different)()
+    try expect(sceneA.submissions == 2 && sceneA.delivered === action, "request-independent-same-action")
+    guard let retiredReply = sceneA.reply else { throw RingOwnedChecks.Failure.assertion("Missing retire reply") }
+    try stack.removeCard(cardA)
+    let successor = try mount(sceneA)
+    try await Task.sleep(nanoseconds: 150_000_000)
+    try duplicate("request-after-remount") { _ = try prepare(sceneA, successor, action, request: different) }
+    retiredReply()
+    try await Task.sleep(nanoseconds: 30_000_000)
+    try expect(replies == initialReplies + 1 && sceneA.submissions == 2, "request-retired-reply")
+    let reentrant = NSObject()
+    var nested = false
+    _ = try TPRuntimeWindowHost.prepareOnce(for: reentrant) {
+        do { _ = try prepare(sceneB, cardB, action, request: reentrant) }
+        catch TPRuntimeWindowHost.ActionRequestError.duplicateRequest { nested = true }
+        return { }
+    }
+    try expect(nested && sceneB.submissions == 0, "request-reentrant-resolver")
+    let refused = NSObject()
+    try reject("request-initial-rejection") { _ = try prepare(sceneA, cardB, action, request: refused) }
+    try duplicate("request-no-retarget-after-error") { _ = try prepare(sceneB, cardB, action, request: refused) }
+    let unavailable = NSObject()
+    try reject("request-facade-without-host") {
+        _ = try TPRuntimeWindowHost.prepareOwnedAction(action, for: unavailable, to: sceneA,
+            cardID: successor.floatingID, bundleID: id, onSceneUpdate: {})
+    }
+    try duplicate("request-facade-duplicate") {
+        _ = try TPRuntimeWindowHost.prepareOwnedAction(action, for: unavailable, to: sceneB,
+            cardID: cardB.floatingID, bundleID: id, onSceneUpdate: {})
+    }
+    weak var released: NSObject?
+    try autoreleasepool {
+        let temporary = NSObject()
+        released = temporary
+        _ = try prepare(sceneB, cardB, action, request: temporary)
+    }
+    try expect(released == nil && sceneB.submissions == 0 && sceneA.submissions == 2,
+        "request-no-strong-retention")
+    sceneA.reply = nil
+    try stack.removeCard(successor)
+    try stack.removeCard(cardB)
     print("TWINPANE_OWNED_DESTINATION_PASS checks=\(checks) simulatedScene=true")
 }
