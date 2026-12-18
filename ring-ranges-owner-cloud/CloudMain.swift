@@ -6,6 +6,7 @@ import Darwin
 @main
 enum CloudMain {
     static func main() {
+        NSLog("[TwinPaneCloud] startup=main")
         UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil,
                           NSStringFromClass(CloudTestDelegate.self))
     }
@@ -19,6 +20,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        NSLog("[TwinPaneCloud] startup=didFinishLaunching")
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let trace = documents.appendingPathComponent("checks.stdout")
         guard freopen(trace.path, "w", stdout) != nil else {
@@ -31,6 +33,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
         window.rootViewController = UIViewController()
         window.makeKeyAndVisible()
         self.window = window
+        NSLog("[TwinPaneCloud] startup=windowVisible")
         Task { @MainActor in
             var result: [String: Any]
             let code: Int32

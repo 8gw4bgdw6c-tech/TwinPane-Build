@@ -5,10 +5,16 @@ B=D; F=D
 sha=lambda b:hashlib.sha256(b).hexdigest()
 commands=[]
 def run(label,argv,**kwargs):
-    started=time.monotonic()
-    with (O/(label+'.stdout')).open('wb') as out,(O/(label+'.stderr')).open('wb') as err:
-        cp=subprocess.run(argv,stdout=out,stderr=err,timeout=kwargs.pop('timeout',180),**kwargs)
-    commands.append({'label':label,'argv':argv,'exit':cp.returncode,'seconds':round(time.monotonic()-started,3)})
+    started=time.monotonic(); timeout=kwargs.pop('timeout',180)
+    try:
+        with (O/(label+'.stdout')).open('wb') as out,(O/(label+'.stderr')).open('wb') as err:
+            cp=subprocess.run(argv,stdout=out,stderr=err,timeout=timeout,**kwargs)
+    except subprocess.TimeoutExpired:
+        commands.append({'label':label,'argv':argv,'exit':None,'outcome':'timeout',
+            'timeout_seconds':timeout,'seconds':round(time.monotonic()-started,3)})
+        print(label,'timeout',flush=True)
+        raise
+    commands.append({'label':label,'argv':argv,'exit':cp.returncode,'outcome':'returned','seconds':round(time.monotonic()-started,3)})
     print(label,cp.returncode,flush=True)
     if cp.returncode: raise RuntimeError(f'{label} exit={cp.returncode}; see captured diagnostics')
     return (O/(label+'.stdout')).read_text()
@@ -147,6 +153,30 @@ try:
 except Exception as error:
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})
     (O/'exception.txt').write_text(traceback.format_exc())
+    # Diagnose only this cloud simulator. Never relaunch, restart or declare success here.
+    boundary={'original_error':repr(error),'commands_before_diagnostics':list(commands),
+        'simulatorUDID':result.get('simulatorUDID'),'diagnostic_errors':{}}
+    if result.get('simulatorUDID'):
+        probe_udid=result['simulatorUDID']
+        probes=[('failure-processes',['xcrun','simctl','spawn',probe_udid,'launchctl','list']),
+            ('failure-system-log',['xcrun','simctl','spawn',probe_udid,'log','show','--last','2m',
+                '--style','compact','--predicate',
+                'process == "TwinPaneChecks" OR process == "SpringBoard" OR process == "runningboardd"'])]
+        for label,argv in probes:
+            try:
+                run(label,argv,timeout=25)
+            except (RuntimeError,subprocess.TimeoutExpired) as diagnostic_error:
+                boundary['diagnostic_errors'][label]=repr(diagnostic_error)
+        if 'documents' in locals():
+            boundary['documents_exist']=documents.is_dir()
+            boundary['trace_exists']=(documents/'checks.stdout').is_file()
+            boundary['receipt_exists']=(documents/'cloud-result.json').is_file()
+            if boundary['trace_exists']:
+                shutil.copyfile(documents/'checks.stdout',O/'checks.stdout')
+            if boundary['receipt_exists']:
+                shutil.copyfile(documents/'cloud-result.json',O/'SIMULATOR_RECEIPT.json')
+        result['failure_boundary']=boundary
+        (O/'FAILURE_BOUNDARY.json').write_text(json.dumps(boundary,indent=2)+'\n')
     raise
 finally:
     result['commands']=commands
