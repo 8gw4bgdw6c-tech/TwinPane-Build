@@ -29,7 +29,7 @@ sdk=subprocess.check_output(['xcrun','--sdk','iphoneos','--show-sdk-path'],text=
 sdkver=subprocess.check_output(['xcrun','--sdk','iphoneos','--show-sdk-version'],text=True).strip();assert sdkver=='18.5',sdkver
 clang=subprocess.check_output(['xcrun','--sdk','iphoneos','--find','clang'],text=True).strip();tool=Path(clang).parent
 rep={'/usr/bin/swiftc':str(tool/'swiftc'),'/usr/bin/clang++':str(tool/'clang++'),'/usr/bin/clang ':clang+' ','/usr/bin/ld ':str(tool/'ld')+' '}
-env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.0','TP_BUILD_MODE':'release','CLANG':clang,'PATH':str(tool)+':'+os.environ['PATH']}
+env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.3','TP_BUILD_MODE':'release','CLANG':clang,'PATH':str(tool)+':'+os.environ['PATH']}
 rewrite={}
 for name in ('build-native.sh','run-state-tests.sh'):
     text=(stage/name).read_text();original=sha(text.encode())
@@ -51,6 +51,6 @@ for p in sorted((stage/'build').rglob('*')):
         products.append({'path':str(n),'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())})
 shutil.copytree(stage/'build/layout',O/'layout')
 readback=run('macho-inspection',['python3','-B',str(D/'inspect_build.py')],cwd=D,env=env)
-result={'status':'CLOUD_COMPILE_LINK_PASS_NOT_EXECUTED' if all(x['exit_code']==0 for x in steps+[readback]) else 'CLOUD_BUILD_FAILED_NO_AUTO_RETRY','xcode':'16.4','sdk':sdk,'sdk_version':sdkver,'target':'arm64e-apple-ios16.0','steps':steps+[readback],'products':products,'state_tests_executed':False,'product_signed_packaged_installed':False}
+result={'status':'CLOUD_COMPILE_LINK_PASS_NOT_EXECUTED' if all(x['exit_code']==0 for x in steps+[readback]) else 'CLOUD_BUILD_FAILED_NO_AUTO_RETRY','xcode':'16.4','sdk':sdk,'sdk_version':sdkver,'target':'arm64e-apple-ios16.3','steps':steps+[readback],'products':products,'state_tests_executed':False,'product_signed_packaged_installed':False}
 (O/'RESULT.json').write_text(json.dumps(result,indent=2)+'\n');print(result['status'],flush=True)
 raise SystemExit(0 if result['status']=='CLOUD_COMPILE_LINK_PASS_NOT_EXECUTED' else 1)

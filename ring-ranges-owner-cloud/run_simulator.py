@@ -42,20 +42,21 @@ try:
     script=script.split('command -v ldid >/dev/null\n')[0]
     assert script.count('. ./build-target.sh\n')==1
     script=script.replace('. ./build-target.sh\n','. ./build-target.sh\nTARGET="$TP_SIM_TARGET"\nexport TARGET\nprintf "SIMULATOR_TARGET=%s\\n" "$TARGET"\n')
-    assert script.count('ui/Tests/RingOwnedChecks.swift build/state-tests/TPGeometry.o')==1
-    script=script.replace('ui/Tests/RingOwnedChecks.swift build/state-tests/TPGeometry.o','ui/Tests/RingOwnedChecks.swift CloudMain.swift build/state-tests/TPGeometry.o')
+    anchor='  ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
+    assert script.count(anchor)==1
+    script=script.replace(anchor,'  ui/Tests/RingOwnedChecks.swift CloudMain.swift \\\n  -emit-object')
     sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
     version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
     arch=platform.machine();assert arch in ('x86_64','arm64'),arch
-    target=f'{arch}-apple-ios16.0-simulator'
+    target=f'{arch}-apple-ios16.3-simulator'
     script=script.replace('/usr/bin/clang++',str(tool/'clang++')).replace('/usr/bin/clang ',clang+' ').replace('/usr/bin/swiftc',str(tool/'swiftc'))
     (S/'test-simulator.sh').write_text(script);(O/'GENERATED_SCRIPT.sh').write_text(script)
     run('xcode',['xcodebuild','-version']);run('swift',[str(tool/'swiftc'),'--version'])
-    run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.0','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
+    run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.3','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
     app=O/'TwinPaneChecks.app';app.mkdir();executable=app/'TwinPaneChecks'
     shutil.copyfile(S/'build/state-tests/RingOwnedChecks',executable);executable.chmod(0o755)
-    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.0','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{}}
+    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.3','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{}}
     (app/'Info.plist').write_bytes(plistlib.dumps(plist,sort_keys=True))
     run('codesign-simulator-shell',['codesign','--force','--sign','-',str(app)])
     runtime_info=json.loads(run('runtimes',['xcrun','simctl','list','runtimes','--json']))
