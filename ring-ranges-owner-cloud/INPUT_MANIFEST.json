@@ -15,8 +15,8 @@
     "native/TPRuntimeSceneCapture.mm": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388",
     "native/TPRuntimeSettingsEntry.mm": "558ff5dfccac96a8e8dbc5ed92b2d4e33c2de9a83cd531562dce7ef7191aa36d",
     "native/TPRuntimeWindowHook.mm": "d83ed337eef2c5b574fd2904f2cf7cb7f75f124c13696c2f32d4bc485e2b7904",
-    "native/TPSceneHost.h": "4896c28ac751817b27385ff7d11e84eb1fc02dfc197e2b4ffa900a015653acee",
-    "native/TPSceneHost.mm": "74c73972d36d6189d7eef4cb319f8a9fc20065b672631b90f8230503fbaabe65",
+    "native/TPSceneHost.h": "d619626cc7852b89af83750f5f37f149b470fe240d2acaf68f32edf59e13ce66",
+    "native/TPSceneHost.mm": "e5eef920804ace87e74854290a14cb8fd03c253471215fb4ee347640942d51b9",
     "preferences/TPPreferencesController.m": "eb1acc2585f1634c0402ccf37625a1fe477fffa2cbe5f4a1b8a0e97b3def71c0",
     "run-state-tests.sh": "ef8275ce79c5a39d999e8040245a65b28bfced5890f06fef0a4a9e52b9569807",
     "source/TPAspectRatio.swift": "7425f6a7a38f357fe620af0bc24f8eb364efe02bfa53a6d768c2f90104d2f969",
@@ -98,5 +98,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "3df693a3a001753639928b79cbe74c40562742d361c858845d3006bb4d279498"
+  "stage_seal_sha256": "7699afe41b532504249ebd47b3c2d04d3891eebaec61d9609dfb8ef632b3f5c0"
 }

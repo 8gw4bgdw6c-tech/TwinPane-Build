@@ -37,6 +37,8 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
             do {
                 print("TWINPANE_PHASE state")
                 let count = try RingOwnedChecks.run()
+                print("TWINPANE_PHASE completion")
+                let completionChecks = try await checkInitialCompletionRouting()
                 print("TWINPANE_PHASE motion")
                 try renderMotionSamples()
                 print("TWINPANE_PHASE hosted")
@@ -53,6 +55,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 try await renderCarrierSettings(in: window, folder: documents)
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "mainThread": self.onMainThread, "simulator": true,
+                          "initialCompletionChecks": completionChecks,
                           "systemVersion": UIDevice.current.systemVersion,
                           "bundleID": Bundle.main.bundleIdentifier!]
                 code = 0
@@ -857,4 +860,20 @@ private func checkOwnedDestination(in window: UIWindow) async throws {
     try stack.removeCard(successor)
     try stack.removeCard(cardB)
     print("TWINPANE_OWNED_DESTINATION_PASS checks=\(checks) simulatedScene=true")
+}
+
+@MainActor
+private func checkInitialCompletionRouting() async throws -> Int {
+    let count: Int = try await withCheckedThrowingContinuation { continuation in
+        TPCheckInitialCompletionRouting { count, failure in
+            if let failure {
+                continuation.resume(throwing: RingOwnedChecks.Failure.assertion("Initial callback: \(failure) [\(count)]"))
+            } else {
+                continuation.resume(returning: Int(count))
+            }
+        }
+    }
+    guard count == 26 else { throw RingOwnedChecks.Failure.assertion("Initial callback coverage: \(count)") }
+    print("TWINPANE_INITIAL_COMPLETION_PASS checks=26 substitutedSettings=true systemSuccess=false")
+    return count
 }

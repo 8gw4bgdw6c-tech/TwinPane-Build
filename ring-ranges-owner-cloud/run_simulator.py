@@ -95,10 +95,12 @@ try:
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
+    assert r['initialCompletionChecks']==26,r
+    assert r['checksOutput'].splitlines().count('TWINPANE_INITIAL_COMPLETION_PASS checks=26 substitutedSettings=true systemSuccess=false')==1
     assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch state motion hosted destination banner directory carriers settings'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch state completion motion hosted destination banner directory carriers settings'.split()],phases
     endpoints = [line.split(' ', 1)[1] for line in lines if line.startswith('TWINPANE_DESTINATION_CASE ')]
     expected = ('reentrant-mount already-mounted same-bundle-wrong-card unheld-scene owner-changed '
                 'stale-retry unsupported-action active-without-hosting not-active-presenter presenter-scene-changed '
