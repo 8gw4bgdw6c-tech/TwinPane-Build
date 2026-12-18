@@ -40,14 +40,14 @@
     "source/TPReferenceStyle.swift": "7bd5651bec748bf6a07e7cd043560d132124658a9a14a53abae336a500d07abf",
     "source/TPRingSelectionOwner.swift": "b00e20696022f92a48e7e6f9c3cef214dde0749e2179dab86e85d6ce76df9c2b",
     "source/TPRingWindowItem.swift": "7fd1b1310b0f78a05d82a315280a8191675b8eb11cf45e524e11f2cab38fbce8",
-    "source/TPRuntimeEntryHandle.swift": "6c8666ef8297ae102f435030269af7bb10ec002bba018ff1213c74d05750bb5e",
+    "source/TPRuntimeEntryHandle.swift": "494f2416254f1538de6c0678f476c5466b65236bf28f07cd9234f7dd8db8b0f7",
     "source/TPRuntimeFirstLaunch.swift": "36312d424dd3a99a373aa54ab3d1321498b00715fbd7ccba3b8e18b0ee4b15f6",
     "source/TPRuntimeLaunchConfiguration.swift": "fbf95bda1912dfac24c622d11fd41dd6cfe3a1dc9756cc35e3503252e849f1ad",
     "source/TPRuntimeRingController.swift": "ac40625da2537a160cfed57d4631c2eb51876904dff527089538ae5c9a64a7ae",
     "source/TPRuntimeRingRootView.swift": "bd35de0eff0579e45d6d25a5b5b08955cbead4a848c150c7a0791e58c75f701e",
-    "source/TPRuntimeSettingsEntry.swift": "fa6a12617a386e276dd09de44103d62bba53ccc2ec67103df6ceefe30077a91b",
+    "source/TPRuntimeSettingsEntry.swift": "48580b4487d668f8df16f7eec6e63f9782779dbd995d0850dea8ce91a7f654c7",
     "source/TPRuntimeSettingsPresentationController.swift": "4dafa38238743825574f0920d90e672459dd162c89fffd0dd1426aa71e692163",
-    "source/TPRuntimeWindowHost.swift": "3a21fef0795549c5f09300f29a288c99ed58665077fbbc0755b232cc491b60c8",
+    "source/TPRuntimeWindowHost.swift": "fae497befbc5240b8faa6a9c6c77d6b32cd248a933ac645e4a0c0f6317f95b19",
     "source/TPSceneBindingCompileChecks.swift": "f8d4da101db5c829d6a44c6e6bc65087d4410baad692d656a423c0ddc3279b9d",
     "source/TPSceneGeometry.swift": "19601b938dc78ac6cdd89bedbea3b20c175f614e968856fb1f0ca7a429c55173",
     "source/TPSystemRingInput.swift": "a0109d676f57778c29cf0ccec0c05bb53f8041abe257d05c0ed28302cc32d463",
@@ -98,5 +98,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "7699afe41b532504249ebd47b3c2d04d3891eebaec61d9609dfb8ef632b3f5c0"
+  "stage_seal_sha256": "23bdd701d1edb0ef1962082352d8780908a2cad6933da5b2024e85db1bf7d0b0"
 }

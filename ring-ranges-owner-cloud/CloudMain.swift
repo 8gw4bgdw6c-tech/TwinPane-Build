@@ -39,6 +39,8 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 let count = try RingOwnedChecks.run()
                 print("TWINPANE_PHASE completion")
                 let completionChecks = try await checkInitialCompletionRouting()
+                print("TWINPANE_PHASE entry")
+                let entryChecks = try await checkEntryOwnerControl(in: window)
                 print("TWINPANE_PHASE motion")
                 try renderMotionSamples()
                 print("TWINPANE_PHASE hosted")
@@ -56,6 +58,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "mainThread": self.onMainThread, "simulator": true,
                           "initialCompletionChecks": completionChecks,
+                          "entryOwnerChecks": entryChecks,
                           "systemVersion": UIDevice.current.systemVersion,
                           "bundleID": Bundle.main.bundleIdentifier!]
                 code = 0
@@ -876,4 +879,104 @@ private func checkInitialCompletionRouting() async throws -> Int {
     guard count == 26 else { throw RingOwnedChecks.Failure.assertion("Initial callback coverage: \(count)") }
     print("TWINPANE_INITIAL_COMPLETION_PASS checks=26 substitutedSettings=true systemSuccess=false")
     return count
+}
+
+
+// Actual UIButton target/action and public UIKit layering. No system Scene or
+// application launch is substituted into these checks.
+@MainActor
+private func checkEntryOwnerControl(in window: UIWindow) async throws -> Int {
+    var checks = 0
+    func expect(_ condition: Bool, _ name: String) throws {
+        guard condition else { throw RingOwnedChecks.Failure.assertion("Entry owner: \(name)") }
+        checks += 1
+    }
+    guard let parent = window.rootViewController else {
+        throw RingOwnedChecks.Failure.assertion("Entry owner test needs a UIKit window")
+    }
+    let canvas = TPWindowStackView(frame: parent.view.bounds)
+    parent.view.addSubview(canvas)
+    defer { canvas.removeFromSuperview() }
+    let entry = TPRuntimeEntryHandle(frame: CGRect(x: 12, y: 60, width: 48, height: 48))
+    canvas.addSubview(entry)
+    var actions = 0
+    var exactControl = true
+    entry.requestPresentation = { sender in
+        exactControl = exactControl && sender === entry
+        actions += 1
+    }
+    defer { entry.requestPresentation = nil }
+    try expect(entry.window === window, "entry is attached to the test window")
+    try expect(entry.allControlEvents.contains(.touchUpInside), "real touchUpInside target is registered")
+    entry.sendActions(for: .touchUpInside)
+    try expect(actions == 1 && exactControl, "tap delivers this exact control once")
+    entry.sendActions(for: .touchUpInside)
+    try expect(actions == 2 && exactControl, "next tap reuses the same entry")
+    try expect(canvas.hitTest(entry.center, with: nil) === entry, "entry owns its visible point")
+    let cover = UIView(frame: canvas.bounds)
+    canvas.addSubview(cover)
+    try expect(canvas.hitTest(entry.center, with: nil) === entry, "adding content preserves entry order")
+    canvas.settingsLayer = cover
+    canvas.preserveEntryOrder()
+    try expect(canvas.hitTest(entry.center, with: nil) === cover, "directory layer owns input while displayed")
+    canvas.settingsLayer = nil
+    cover.removeFromSuperview()
+    canvas.preserveEntryOrder()
+    try expect(canvas.hitTest(entry.center, with: nil) === entry, "closing layer releases entry input")
+    entry.sendActions(for: .touchUpInside)
+    try expect(actions == 3, "entry can reopen after layer dismissal")
+    entry.constrainToCanvas(translation: CGPoint(x: 100_000, y: 100_000))
+    let area = canvas.bounds.inset(by: canvas.safeAreaInsets).insetBy(dx: 8, dy: 8)
+    try expect(entry.frame.maxX <= area.maxX && entry.frame.maxY <= area.maxY,
+               "drag projection stays within right and bottom bounds")
+    entry.constrainToCanvas(translation: CGPoint(x: -100_000, y: -100_000))
+    try expect(entry.frame.minX >= area.minX && entry.frame.minY >= area.minY,
+               "drag projection stays within left and top bounds")
+    let callsBefore = actions
+    entry.requestPresentation = nil
+    entry.sendActions(for: .touchUpInside)
+    try expect(actions == callsBefore, "unbound control cannot reuse an old callback")
+
+    // This is the production request function. False leases must be rejected
+    // before active-window resolution or private directory enumeration.
+    var deliveries = 0
+    var rejectedOnMain = false
+    var code: Int?
+    TPRuntimeSettingsEntry.requestPresentation(whileCurrent: { false }) { error in
+        deliveries += 1
+        code = error?.code
+        rejectedOnMain = Thread.isMainThread
+    }
+    try expect(deliveries == 1 && code == 4 && rejectedOnMain,
+               "expired lease rejects exactly once on main")
+    TPRuntimeSettingsEntry.requestPresentation(whileCurrent: { false }) { error in
+        deliveries += 1
+        code = error?.code
+    }
+    try expect(deliveries == 2 && code == 4,
+               "rejected entry does not reserve the global in-flight slot")
+
+    let delivery: (Int?, Bool) = await withCheckedContinuation { continuation in
+        DispatchQueue.global(qos: .userInitiated).async {
+            TPRuntimeSettingsEntry.requestPresentation(whileCurrent: { false }) { error in
+                continuation.resume(returning: (error?.code, Thread.isMainThread))
+            }
+        }
+    }
+    try expect(delivery.0 == 4 && delivery.1,
+               "background expired request is checked and delivered on main")
+    // The test does not install a private Scene host; a current-but-unmounted
+    // request must surface its error and release in-flight, never fake success.
+    let unavailable: (NSError?, Bool) = await withCheckedContinuation { continuation in
+        TPRuntimeSettingsEntry.requestPresentation(whileCurrent: { true }) { error in
+            continuation.resume(returning: (error, Thread.isMainThread))
+        }
+    }
+    try expect(unavailable.0 != nil && unavailable.1, "missing runtime host surfaces an error")
+    var finalCode: Int?
+    TPRuntimeSettingsEntry.requestPresentation(whileCurrent: { false }) { finalCode = $0?.code }
+    try expect(finalCode == 4, "failed runtime request does not stick in-flight")
+    guard checks == 17 else { throw RingOwnedChecks.Failure.assertion("Entry check count: \(checks)") }
+    print("TWINPANE_ENTRY_OWNER_PASS checks=17 actualControl=true privateDirectory=false")
+    return checks
 }
