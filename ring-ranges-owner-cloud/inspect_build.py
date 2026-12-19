@@ -22,6 +22,11 @@ for p in sorted(B.rglob('*')):
     # Classify any automatic linker signature; it is not a release signature.
     rows.append({'path':rel,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'cpu_subtype':hex(sub),'filetype':kind,'version':version,'uuid':uuid,'code_signature_present':signed})
 actual={r['path'] for r in rows}
-r={'status':'ALL_14_MACHO_STATIC_PASS' if actual==expected else 'PARTIAL_MACHO_OUTPUTS','missing':sorted(expected-actual),'artifacts':rows,'state_tests_executed':False,'product_package_install':False}
+dylib=(B/'TwinPaneComponents.dylib').read_bytes();prefs=(B/'preferences/TwinPanePreferences').read_bytes()
+status_names=[b'com.twinpane.settings.status.received',b'com.twinpane.settings.status.presented',b'com.twinpane.settings.status.rejected',b'com.twinpane.settings.status.busy']
+assert all(x in dylib for x in status_names)
+status_texts=['请求已发送，等待SpringBoard回执','SpringBoard已收到请求','SpringBoard已挂载TwinPane设置面板','SpringBoard已处理但拒绝呈现','SpringBoard已收到请求，但5秒内未完成呈现','5秒内未收到SpringBoard回执']
+assert all(x.encode() in prefs for x in status_texts)
+r={'status':'ALL_14_MACHO_AND_VISIBLE_SETTINGS_ACK_STRINGS_PASS' if actual==expected else 'PARTIAL_MACHO_OUTPUTS','missing':sorted(expected-actual),'artifacts':rows,'settings_diagnostic_ack_static_strings':True,'state_tests_executed':False,'product_package_install':False}
 (O/'MACHO_READBACK.json').write_text(json.dumps(r,indent=2)+'\n');print(r['status'],'artifacts',len(rows),'missing',r['missing'])
 raise SystemExit(0 if actual==expected else 1)
