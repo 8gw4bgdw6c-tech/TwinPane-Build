@@ -23,6 +23,9 @@ def run(label,argv,cwd=stage,env=None):
     row={'argv':argv,'exit_code':cp.returncode,'seconds':round(time.monotonic()-start,3)}
     (O/(label+'.json')).write_text(json.dumps(row,indent=2)+'\n');print(label,'exit',cp.returncode,flush=True)
     return row
+window_lifecycle=run('window-lifecycle-control-flow',
+    ['python3','-B',str(D/'tests/runtime_window_tests.py'),str(stage/'native/TPRuntimeWindowHook.mm')],cwd=D)
+assert window_lifecycle['exit_code']==0,window_lifecycle
 xcode=run('xcode-version',['xcodebuild','-version']);assert xcode['exit_code']==0
 assert 'Xcode 16.4' in (O/'xcode-version.stdout').read_text()
 sdk=subprocess.check_output(['xcrun','--sdk','iphoneos','--show-sdk-path'],text=True).strip()
@@ -42,7 +45,7 @@ for name in ('build-native.sh','run-state-tests.sh'):
     shutil.copyfile(path,O/path.name)
     rewrite[name]={'original_sha256':original,'generated_sha256':sha(text.encode()),'compiler_path_replacements':counts,'test_execution_removed':name=='run-state-tests.sh'}
 (O/'BUILD_ADAPTATION.json').write_text(json.dumps(rewrite,indent=2)+'\n')
-steps=[]
+steps=[window_lifecycle]
 for label,argv in [('swift-version',[str(tool/'swiftc'),'--version']),('clang-version',[clang,'--version']),('core-build',['sh','build-native-cloud.sh']),('preferences-build',['sh','build-preferences.sh']),('state-tests-compile',['sh','run-state-tests-cloud.sh'])]:steps.append(run(label,argv,env=env))
 products=[]
 for p in sorted((stage/'build').rglob('*')):
