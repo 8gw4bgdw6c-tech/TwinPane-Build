@@ -13,8 +13,8 @@
     "native/TPRuntimeApplications.mm": "459afbaa5938a3cbd6b3b271638d029657164821c51c4f001b2d9f58adca1255",
     "native/TPRuntimeSceneCapture.h": "de9d96f28806e07cc21b7c4dddad8c4f0c6a18209841ecad57d1488746ba9142",
     "native/TPRuntimeSceneCapture.mm": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388",
-    "native/TPRuntimeSettingsEntry.mm": "11d0acd5d6f283a8d55307569baf28ac4ac107280c6a1d4d21445297c54c728f",
-    "native/TPRuntimeWindowHook.mm": "4d3c84ed97808d328d2dbd94a533a854d699f85d7c355759acfb609e0e179c38",
+    "native/TPRuntimeSettingsEntry.mm": "532eb74bfb979bc90eadf62bd89ce5c4958d084d4e2b64cd98e9ec30935f5383",
+    "native/TPRuntimeWindowHook.mm": "66c86a4193fb152ee9475b520e429d12145be264560667671f5e7b72800d830e",
     "native/TPSceneHost.h": "d619626cc7852b89af83750f5f37f149b470fe240d2acaf68f32edf59e13ce66",
     "native/TPSceneHost.mm": "e5eef920804ace87e74854290a14cb8fd03c253471215fb4ee347640942d51b9",
     "preferences/TPPreferencesController.m": "d6bbb8ed512dadd8a9172394a5d0c84fae62886ed012602bd5ae2073cb150ade",
@@ -98,5 +98,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "65e6f6af25f2984c657e52f7bc12c640518d8630a57213f6b7fb22914d67dc74"
+  "stage_seal_sha256": "81abba261741a99f5102aa8396e463e6a31566283b291e943c713998eceef75d"
 }
