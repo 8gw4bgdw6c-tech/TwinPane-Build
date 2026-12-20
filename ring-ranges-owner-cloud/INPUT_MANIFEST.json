@@ -14,7 +14,7 @@
     "native/TPRuntimeSceneCapture.h": "de9d96f28806e07cc21b7c4dddad8c4f0c6a18209841ecad57d1488746ba9142",
     "native/TPRuntimeSceneCapture.mm": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388",
     "native/TPRuntimeSettingsEntry.mm": "e14dddda63adff3d5399c2dd81934d03a68ea167ff54674759948bbf6d36b3f1",
-    "native/TPRuntimeWindowHook.mm": "4c6ab522a60e0566f471c90123f13631424fa37f026df12cd9d02b74de17fff8",
+    "native/TPRuntimeWindowHook.mm": "c43bcdf6499f0b859485a1d15756ac86691bbcf17e0116e7b9ece4d93684f98c",
     "native/TPSceneHost.h": "d619626cc7852b89af83750f5f37f149b470fe240d2acaf68f32edf59e13ce66",
     "native/TPSceneHost.mm": "e5eef920804ace87e74854290a14cb8fd03c253471215fb4ee347640942d51b9",
     "preferences/TPPreferencesController.m": "d6bbb8ed512dadd8a9172394a5d0c84fae62886ed012602bd5ae2073cb150ade",
@@ -98,5 +98,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "08e4fd86fa5646e00263d9d09c49150ed045f389d892abc3edf6bf76c29539c7"
+  "stage_seal_sha256": "328e9d391ed2d010d8ffd1b6f0f4eb00583570e50f5d03a89bc17efa30d797c7"
 }

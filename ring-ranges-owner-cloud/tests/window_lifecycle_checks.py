@@ -11,31 +11,34 @@ NAMES = ("TPBindExistingVisibleWindow", "TPObservedWindowDidBecomeVisible",
          "TPObservedWindowSceneSetter", "TPRuntimeInstallWindowHostHook")
 
 def extract_function(src, name):
-    m = re.search(r"(?:static\s+)?(?:extern\s+\"C\"\s+)?(?:BOOL|void)\s+" + re.escape(name) + r"\s*\(", src)
-    if not m: raise ValueError(f"missing production function: {name}")
-    op = src.find("{", m.end())
-    if op < 0: raise ValueError(f"missing body: {name}")
-    depth=0; i=op; state="code"
-    while i < len(src):
-        c=src[i]; n=src[i+1] if i+1<len(src) else ""
-        if state=="code":
-            if c=="/" and n=="/": state="line"; i+=2; continue
-            if c=="/" and n=="*": state="block"; i+=2; continue
-            if c=='"': state="str"
-            elif c=="'": state="char"
-            elif c=="{": depth+=1
-            elif c=="}":
-                depth-=1
-                if depth==0: return src[m.start():i+1]
-        elif state=="line":
-            if c=="\n": state="code"
-        elif state=="block":
-            if c=="*" and n=="/": state="code"; i+=2; continue
-        elif state in ("str","char"):
-            if c=="\\": i+=2; continue
-            if (state=="str" and c=='"') or (state=="char" and c=="'"): state="code"
-        i+=1
-    raise ValueError(f"unterminated production function: {name}")
+    pattern=r"(?:static\s+)?(?:extern\s+\"C\"\s+)?(?:BOOL|void)\s+"+re.escape(name)+r"\s*\("
+    matches=list(re.finditer(pattern,src))
+    for m in matches:
+        op=src.find("{",m.end())
+        semi=src.find(";",m.end())
+        if op<0 or (semi>=0 and semi<op): continue
+        depth=0; i=op; state="code"
+        while i<len(src):
+            c=src[i]; n=src[i+1] if i+1<len(src) else ""
+            if state=="code":
+                if c=="/" and n=="/": state="line"; i+=2; continue
+                if c=="/" and n=="*": state="block"; i+=2; continue
+                if c=='"': state="str"
+                elif c=="'": state="char"
+                elif c=="{": depth+=1
+                elif c=="}":
+                    depth-=1
+                    if depth==0: return src[m.start():i+1]
+            elif state=="line":
+                if c=="\n": state="code"
+            elif state=="block":
+                if c=="*" and n=="/": state="code"; i+=2; continue
+            elif state in ("str","char"):
+                if c=="\\": i+=2; continue
+                if (state=="str" and c=='"') or (state=="char" and c=="'"): state="code"
+            i+=1
+        raise ValueError(f"unterminated production function: {name}")
+    raise ValueError(f"missing production function: {name}")
 
 def validate(src):
     try:
