@@ -1,7 +1,7 @@
 from pathlib import Path
 import hashlib,json,struct
 D=Path(__file__).resolve().parent;O=D/'output';B=O/'binaries';rows=[]
-expected={'TwinPaneSwift.o','TPGeometry.o','TPRingMaterialBridge.o','TPSceneHost.o','TPRuntimeSceneCapture0.o','TPRuntimeSceneCapture1.o','TPRuntimeWindowHook.o','TPRuntimeApplications.o','TPRuntimeSettingsEntry.o','TwinPaneComponents.dylib','preferences/TwinPanePreferences','state-tests/TPGeometry.o','state-tests/TwinPaneStateSwift.o','state-tests/RingOwnedChecks'}
+expected={'TwinPaneSwift.o','TPGeometry.o','TPRingMaterialBridge.o','TPSceneHost.o','TPRuntimeSceneCapture0.o','TPRuntimeSceneCapture1.o','TPRuntimeWindowHook.o','TPRuntimeActiveSceneBootstrap.o','TPRuntimeApplications.o','TPRuntimeSettingsEntry.o','TwinPaneComponents.dylib','preferences/TwinPanePreferences','state-tests/TPGeometry.o','state-tests/TwinPaneStateSwift.o','state-tests/RingOwnedChecks'}
 for p in sorted(B.rglob('*')):
     if not p.is_file() or p.name.endswith('.h'):continue
     rel=str(p.relative_to(B));assert rel in expected,rel
@@ -24,11 +24,12 @@ for p in sorted(B.rglob('*')):
 actual={r['path'] for r in rows}
 dylib=(B/'TwinPaneComponents.dylib').read_bytes();prefs=(B/'preferences/TwinPanePreferences').read_bytes()
 # Notification names emitted by current SpringBoard source.
-status_names=[b'com.twinpane.settings.status.'+x for x in [b'received',b'presented',b'rejected',b'busy',b'noHost',b'noRing',b'staleEntry',b'presenterFailed',b'applicationUnavailable',b'sourceWindowHidden',b'sourceWindowMissing',b'multipleSourceWindows',b'sourceSceneMissing',b'windowRebindingFailed',b'windowBindingFailed']]
+status_names=[b'com.twinpane.settings.status.'+x for x in [b'received',b'presented',b'rejected',b'busy',b'noHost',b'noRing',b'staleEntry',b'presenterFailed',b'applicationUnavailable',b'sourceWindowHidden',b'sourceWindowMissing',b'multipleSourceWindows',b'sourceSceneMissing',b'windowRebindingFailed',b'windowBindingFailed',b'noActiveScene',b'multipleActiveScenes',b'activeSceneBridgeUnavailable',b'activeSceneBindingFailed']]
 assert all(x in dylib for x in status_names)
+assert all(x in prefs for x in status_names[-4:]), 'Active Scene errors must also be handled by Preferences'
 # Accessibility identifiers assigned by the current Preferences controller.
 status_texts=['TP_ACK_IDLE','TP_ACK_WAITING','TP_ACK_RECEIVED','TP_ACK_PRESENTED','TP_ACK_REJECTED','TP_ACK_BUSY','TP_ACK_TIMEOUT','TP_ACK_PRESENT_TIMEOUT','TP_ACK_BOOTSTRAP_WINDOW']
 assert all(x.encode() in prefs for x in status_texts)
-r={'status':'ALL_14_MACHO_AND_VISIBLE_SETTINGS_ACK_STRINGS_PASS' if actual==expected else 'PARTIAL_MACHO_OUTPUTS','missing':sorted(expected-actual),'artifacts':rows,'settings_diagnostic_ack_static_strings':True,'state_tests_executed':False,'product_package_install':False}
+r={'status':'ALL_15_MACHO_AND_VISIBLE_SETTINGS_ACK_STRINGS_PASS' if actual==expected else 'PARTIAL_MACHO_OUTPUTS','missing':sorted(expected-actual),'artifacts':rows,'settings_diagnostic_ack_static_strings':True,'state_tests_executed':False,'product_package_install':False}
 (O/'MACHO_READBACK.json').write_text(json.dumps(r,indent=2)+'\n');print(r['status'],'artifacts',len(rows),'missing',r['missing'])
 raise SystemExit(0 if actual==expected else 1)

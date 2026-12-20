@@ -12,7 +12,7 @@ with tarfile.open(archive,'r:gz') as z:
     for m in z.getmembers():
         p=Path(m.name);assert m.isfile() and not p.is_absolute() and '..' not in p.parts
         b=z.extractfile(m).read();q=root/p;q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(b)
-assert len(manifest['stage_files'])==97
+assert len(manifest['stage_files'])==99
 assert {str(p.relative_to(stage)) for p in stage.rglob('*') if p.is_file()}==set(manifest['stage_files'])
 for n,h in manifest['stage_files'].items():assert sha((stage/n).read_bytes())==h,n
 (O/'INPUT_READBACK.json').write_text(json.dumps({'stage_sha256':manifest['stage_files'],'archive':meta,'stage_seal_sha256':manifest['stage_seal_sha256']},indent=2)+'\n')
@@ -23,9 +23,13 @@ def run(label,argv,cwd=stage,env=None):
     row={'argv':argv,'exit_code':cp.returncode,'seconds':round(time.monotonic()-start,3)}
     (O/(label+'.json')).write_text(json.dumps(row,indent=2)+'\n');print(label,'exit',cp.returncode,flush=True)
     return row
-window_lifecycle=run('window-lifecycle-control-flow',
-    ['python3','-B',str(D/'tests/runtime_window_tests.py'),str(stage/'native/TPRuntimeWindowHook.mm')],cwd=D)
-assert window_lifecycle['exit_code']==0,window_lifecycle
+active_selection=run('active-scene-selection',
+    ['clang++','-std=c++17','-Wall','-Wextra','-Werror',str(D/'tests/TPActiveSceneSelectionTests.cpp'),'-I',str(stage/'native'),'-o',str(O/'active_scene_selection_test')],cwd=D)
+assert active_selection['exit_code']==0
+active_execution=run('active-scene-policy-execution',[str(O/'active_scene_selection_test')],cwd=D)
+assert active_execution['exit_code']==0,active_execution
+contract=run('active-scene-contract',['python3','-B',str(D/'tests/check_active_scene_contract.py'),str(stage)],cwd=D)
+assert contract['exit_code']==0,contract
 xcode=run('xcode-version',['xcodebuild','-version']);assert xcode['exit_code']==0
 assert 'Xcode 16.4' in (O/'xcode-version.stdout').read_text()
 sdk=subprocess.check_output(['xcrun','--sdk','iphoneos','--show-sdk-path'],text=True).strip()
@@ -45,7 +49,7 @@ for name in ('build-native.sh','run-state-tests.sh'):
     shutil.copyfile(path,O/path.name)
     rewrite[name]={'original_sha256':original,'generated_sha256':sha(text.encode()),'compiler_path_replacements':counts,'test_execution_removed':name=='run-state-tests.sh'}
 (O/'BUILD_ADAPTATION.json').write_text(json.dumps(rewrite,indent=2)+'\n')
-steps=[window_lifecycle]
+steps=[active_selection,active_execution,contract]
 for label,argv in [('swift-version',[str(tool/'swiftc'),'--version']),('clang-version',[clang,'--version']),('core-build',['sh','build-native-cloud.sh']),('preferences-build',['sh','build-preferences.sh']),('state-tests-compile',['sh','run-state-tests-cloud.sh'])]:steps.append(run(label,argv,env=env))
 products=[]
 for p in sorted((stage/'build').rglob('*')):

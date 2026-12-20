@@ -29,7 +29,7 @@ try:
         for member in z.getmembers():
             p=Path(member.name);assert member.isfile() and not p.is_absolute() and '..' not in p.parts
             dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.extractfile(member).read())
-    assert len(m['stage_files'])==97 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
+    assert len(m['stage_files'])==99 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
     for n,h in m['stage_files'].items(): assert sha((S/n).read_bytes())==h,n
     test=S/'ui/Tests/RingOwnedChecks.swift';original=test.read_text()
     replacements=[('@main\n',''),('static func main() throws {','static func run() throws -> Int {'),
@@ -51,7 +51,6 @@ try:
     anchor='  ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
     assert script.count(anchor)==1
     script=script.replace(anchor,'  ui/Tests/RingOwnedChecks.swift CloudMain.swift \\\n  -emit-object')
-    script=script.replace(' -DTP_SCENE_RECEIPT_CHECKS=1 \\\n',' -DTP_SCENE_RECEIPT_CHECKS=1 -DTP_WINDOW_LIFECYCLE_SIM_TESTS=1 \\\n')
     sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
     version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
@@ -100,18 +99,18 @@ try:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r
-    assert r['windowVisibleUIKitCheck'] is True,r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
     assert r['entryOwnerChecks']==17,r
+    assert r['activeSceneBootstrapUIKitCheck'] is True,r
+    assert r['checksOutput'].splitlines().count('TWINPANE_ACTIVE_SCENE_UIKIT_PASS actualHost=true actualRing=true privateDirectory=false')==1
     assert r['checksOutput'].splitlines().count('TWINPANE_ENTRY_OWNER_PASS checks=17 actualControl=true privateDirectory=false')==1
-    assert r['checksOutput'].splitlines().count('TWINPANE_WINDOW_VISIBLE_UIKIT_PASS actualNotification=true exactScene=true')==1
     assert r['checksOutput'].splitlines().count('TWINPANE_INITIAL_COMPLETION_PASS checks=26 substitutedSettings=true systemSuccess=false')==1
     assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch window-bootstrap state completion entry motion hosted destination banner directory carriers settings'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap state completion entry motion hosted destination banner directory carriers settings'.split()],phases
     endpoints = [line.split(' ', 1)[1] for line in lines if line.startswith('TWINPANE_DESTINATION_CASE ')]
     expected = ('reentrant-mount already-mounted same-bundle-wrong-card unheld-scene owner-changed '
                 'stale-retry unsupported-action active-without-hosting not-active-presenter presenter-scene-changed '
@@ -150,8 +149,8 @@ try:
     run('macho',['otool','-hv','-l',str(executable)])
     unchanged={n:h for n,h in m['stage_files'].items() if n!='ui/Tests/RingOwnedChecks.swift'}
     for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
-    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_97_sources_verified':m['stage_files'],
-        'other_96_stage_inputs_unchanged':unchanged,'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
+    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_99_sources_verified':m['stage_files'],
+        'other_98_stage_inputs_unchanged':unchanged,'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
         'assertions_changed':False,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
 except Exception as error:
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})

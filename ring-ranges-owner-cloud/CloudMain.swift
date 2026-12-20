@@ -37,30 +37,23 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
         }
         setbuf(stdout, nil)
         print("TWINPANE_PHASE launch")
-        NSLog("[TwinPaneCloud] waiting for test UIWindowScene")
+        NSLog("[TwinPaneCloud] waiting for the test UIWindowScene")
         Task { @MainActor in
             var result: [String: Any]
             let code: Int32
             do {
-                var sceneWaits = 0
-                while (self.window?.windowScene?.activationState != .foregroundActive && sceneWaits < 200) {
+                var waits = 0
+                while self.window?.windowScene?.activationState != .foregroundActive && waits < 200 {
                     try await Task.sleep(nanoseconds: 50_000_000)
-                    sceneWaits += 1
+                    waits += 1
                 }
-                guard let window = self.window, let testScene = window.windowScene,
-                      testScene.activationState == .foregroundActive else {
-                    throw RingOwnedChecks.Failure.assertion("Simulator did not connect the test UIWindowScene")
+                guard let window = self.window, let scene = window.windowScene,
+                      scene.activationState == .foregroundActive else {
+                    throw RingOwnedChecks.Failure.assertion("Missing active simulator UIWindowScene")
                 }
-                print("TWINPANE_PHASE window-bootstrap")
-                guard TPRuntimeBeginWindowVisibilityUIKitSimulatorCheck() else {
-                    throw RingOwnedChecks.Failure.assertion("Real UIWindowDidBecomeVisible bootstrap setup failed")
-                }
-                try await Task.sleep(nanoseconds: 150_000_000)
-                guard TPRuntimeFinishWindowVisibilityUIKitSimulatorCheck() else {
-                    throw RingOwnedChecks.Failure.assertion("Real UIWindowDidBecomeVisible bootstrap callback failed")
-                }
-                let windowVisibleUIKitCheck = true
-                print("TWINPANE_WINDOW_VISIBLE_UIKIT_PASS actualNotification=true exactScene=true")
+                print("TWINPANE_PHASE active-scene-bootstrap")
+                try await checkActiveSceneBootstrap(in: scene)
+                print("TWINPANE_ACTIVE_SCENE_UIKIT_PASS actualHost=true actualRing=true privateDirectory=false")
                 print("TWINPANE_PHASE state")
                 let count = try RingOwnedChecks.run()
                 print("TWINPANE_PHASE completion")
@@ -85,7 +78,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                           "mainThread": self.onMainThread, "simulator": true,
                           "initialCompletionChecks": completionChecks,
                           "entryOwnerChecks": entryChecks,
-                          "windowVisibleUIKitCheck": windowVisibleUIKitCheck,
+                          "activeSceneBootstrapUIKitCheck": true,
                           "systemVersion": UIDevice.current.systemVersion,
                           "bundleID": Bundle.main.bundleIdentifier!]
                 code = 0
@@ -120,13 +113,48 @@ final class CloudTestSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
                options connectionOptions: UIScene.ConnectionOptions) {
-        guard let windowScene = scene as? UIWindowScene else { return }
-        let window = UIWindow(windowScene: windowScene)
+        guard let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
         window.rootViewController = UIViewController()
         self.window = window
         window.makeKeyAndVisible()
         (UIApplication.shared.delegate as? CloudTestDelegate)?.window = window
-        NSLog("[TwinPaneCloud] UIWindowScene connected and test window made visible")
+    }
+}
+
+// The binder, Ring and settings containment here are production implementations.
+// The directory is an empty caller-owned fixture; no private catalog or app launch.
+@MainActor
+private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
+    guard TPActiveSceneReconcileForSimulator(scene),
+          let store = try TPRuntimeWindowHost.mountedRingSettings() else {
+        throw RingOwnedChecks.Failure.assertion("Active Scene did not create the production Ring/store")
+    }
+    let owner = try TPRuntimeWindowHost.currentOwner()
+    let windows = scene.windows.filter { $0.rootViewController is TPWindowStackController }
+    guard windows.count == 1, let window = windows.first, !window.isHidden,
+          window.windowScene === scene,
+          let stack = window.rootViewController as? TPWindowStackController else {
+        throw RingOwnedChecks.Failure.assertion("Production host window is not attached to its exact Scene")
+    }
+    guard TPActiveSceneReconcileForSimulator(scene),
+          try TPRuntimeWindowHost.currentOwner() === owner,
+          try TPRuntimeWindowHost.mountedRingSettings() === store else {
+        throw RingOwnedChecks.Failure.assertion("Repeated reconciliation replaced the exact owner/store")
+    }
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        TPRuntimeWindowHost.presentSettings(settings: store, configurations: NSDictionary()) { error in
+            if let error { continuation.resume(throwing: error) }
+            else { continuation.resume(returning: ()) }
+        }
+    }
+    guard store.isModifyingRing,
+          stack.children.contains(where: { $0 is TPRuntimeSettingsPresentationController }) else {
+        throw RingOwnedChecks.Failure.assertion("Settings did not join the production host hierarchy")
+    }
+    guard TPActiveSceneRetireForSimulator(scene), window.isHidden, window.windowScene == nil,
+          !store.isModifyingRing else {
+        throw RingOwnedChecks.Failure.assertion("Exact Scene retirement left a visible host or settings session")
     }
 }
 
