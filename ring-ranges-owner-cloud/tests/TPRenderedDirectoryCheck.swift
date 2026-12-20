@@ -115,7 +115,7 @@ func checkAndCaptureRenderedSystemDirectory(window: UIWindow, store: TPSettingsS
             }
             let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
-            request.recognitionLanguages = ["en-US", "zh-Hans"]
+            request.recognitionLanguages = ["zh-Hans", "en-US"]
             request.usesLanguageCorrection = false
             try VNImageRequestHandler(data: png, options: [:]).perform([request])
             guard let observations = request.results else {
