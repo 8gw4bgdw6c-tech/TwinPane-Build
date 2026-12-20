@@ -49,7 +49,7 @@
     "source/TPRuntimeRingRootView.swift": "bd35de0eff0579e45d6d25a5b5b08955cbead4a848c150c7a0791e58c75f701e",
     "source/TPRuntimeSettingsEntry.swift": "48580b4487d668f8df16f7eec6e63f9782779dbd995d0850dea8ce91a7f654c7",
     "source/TPRuntimeSettingsPresentationController.swift": "4dafa38238743825574f0920d90e672459dd162c89fffd0dd1426aa71e692163",
-    "source/TPRuntimeWindowHost.swift": "535d2c1ca08dd3328cadfcfdba41f3abc753dc0d88ec2849476747d8ca99dc57",
+    "source/TPRuntimeWindowHost.swift": "05abc1c3dfbde3e50b04d390d2708ba79b6e9d2b3c5caeb55656c0d1b0b7796d",
     "source/TPSceneBindingCompileChecks.swift": "f8d4da101db5c829d6a44c6e6bc65087d4410baad692d656a423c0ddc3279b9d",
     "source/TPSceneGeometry.swift": "19601b938dc78ac6cdd89bedbea3b20c175f614e968856fb1f0ca7a429c55173",
     "source/TPSystemRingInput.swift": "a0109d676f57778c29cf0ccec0c05bb53f8041abe257d05c0ed28302cc32d463",
@@ -100,5 +100,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "937a5388c5392259f90eb83f42e489964443ca5af0b2e938ef219cb37b2b725a"
+  "stage_seal_sha256": "c769d2afd43c99825401fc48a587ac9fbadf35a9a2a678a7b5b024af7daafa69"
 }

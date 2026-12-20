@@ -156,6 +156,7 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
           !store.isModifyingRing else {
         throw RingOwnedChecks.Failure.assertion("Exact Scene retirement left a visible host or settings session")
     }
+    try TPRuntimeWindowHost.retireActiveScene(scene)
 }
 
 // Only render local synthetic rows, never a live app directory or a device screen.
