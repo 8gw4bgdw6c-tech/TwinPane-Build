@@ -52,7 +52,11 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                     throw RingOwnedChecks.Failure.assertion("Simulator did not connect the test UIWindowScene")
                 }
                 print("TWINPANE_PHASE window-bootstrap")
-                guard TPRuntimeRunWindowVisibilityUIKitSimulatorCheck() else {
+                guard TPRuntimeBeginWindowVisibilityUIKitSimulatorCheck() else {
+                    throw RingOwnedChecks.Failure.assertion("Real UIWindowDidBecomeVisible bootstrap setup failed")
+                }
+                try await Task.sleep(nanoseconds: 150_000_000)
+                guard TPRuntimeFinishWindowVisibilityUIKitSimulatorCheck() else {
                     throw RingOwnedChecks.Failure.assertion("Real UIWindowDidBecomeVisible bootstrap callback failed")
                 }
                 let windowVisibleUIKitCheck = true
