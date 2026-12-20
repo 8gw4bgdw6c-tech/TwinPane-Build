@@ -183,15 +183,18 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
         throw RingOwnedChecks.Failure.assertion("Settings rendered no UIKit image")
     }
     try openedPNG.write(to: documents.appendingPathComponent("owned-settings-shortcuts.png"))
-    try store.apply(.selectPage(.system))
-    try await Task.sleep(nanoseconds: 150_000_000)
-    let directoryImage = renderer.image { _ in
-        rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    guard store.snapshot.page == .gestures else {
+        throw RingOwnedChecks.Failure.assertion("Expected initial gestures page before directory update")
     }
-    guard rendered, let directoryPNG = directoryImage.pngData() else {
-        throw RingOwnedChecks.Failure.assertion("Application directory rendered no UIKit image")
+    let previousRevision = store.snapshot.revision
+    let directorySnapshot = try store.apply(.selectPage(.system))
+    guard directorySnapshot.page == .system, store.snapshot.page == .system,
+          directorySnapshot.revision == previousRevision + 1,
+          store.snapshot.revision == directorySnapshot.revision else {
+        throw RingOwnedChecks.Failure.assertion("External directory action did not synchronously commit exact page/revision")
     }
-    try directoryPNG.write(to: documents.appendingPathComponent("owned-settings-directory.png"))
+    try await checkAndCaptureRenderedSystemDirectory(window: window, store: store,
+        expectedRevision: directorySnapshot.revision, folder: documents)
     guard let close = presenter.view.subviews.compactMap({ $0 as? UIButton }).first(where: {
         $0.accessibilityLabel == "关闭 TwinPane 设置"
     }) else {

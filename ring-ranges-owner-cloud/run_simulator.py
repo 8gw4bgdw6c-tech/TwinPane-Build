@@ -44,8 +44,17 @@ try:
     (O/'TEST_ADAPTATION.diff').write_text(''.join(difflib.unified_diff(original.splitlines(True),transformed.splitlines(True),fromfile='original',tofile='simulator-entry-only')))
     test_hashes=json.loads((D/'TEST_INPUTS_SHA256.json').read_text())
     for n,h in test_hashes.items():assert sha((D/n).read_bytes())==h,n
+    # Test-only transparent observer: no state setters, identity resets or layout replacements.
+    observed_root=S/'ui/TPSettingsRoot.swift';original_root=observed_root.read_text()
+    anchor='            .background(TPSettingsPaint.background)'
+    assert original_root.count(anchor)==1
+    observed_text=original_root.replace(anchor,
+        '            .background(TPSettingsRenderObservationView(incomingPage: incoming.page.rawValue, incomingRevision: incoming.revision, acceptedPage: snapshot.page.rawValue, acceptedRevision: snapshot.revision))\n'+anchor)
+    observed_root.write_text(observed_text)
+    (O/'RENDER_OBSERVATION_ADAPTATION.diff').write_text(''.join(difflib.unified_diff(original_root.splitlines(True),observed_text.splitlines(True),fromfile='production-root',tofile='transparent-read-only-probe')))
     shutil.copyfile(D/'CloudMain.swift',S/'CloudMain.swift')
     shutil.copyfile(D/'tests/TPApplicationShortcutChecks.swift',S/'TPApplicationShortcutChecks.swift')
+    shutil.copyfile(D/'tests/TPRenderedDirectoryCheck.swift',S/'TPRenderedDirectoryCheck.swift')
     script=(S/'run-state-tests.sh').read_text();assert sha(script.encode())==m['stage_files']['run-state-tests.sh']
     assert script.count('command -v ldid >/dev/null\n')==1
     script=script.split('command -v ldid >/dev/null\n')[0]
@@ -53,7 +62,7 @@ try:
     script=script.replace('. ./build-target.sh\n','. ./build-target.sh\nTARGET="$TP_SIM_TARGET"\nexport TARGET\nprintf "SIMULATOR_TARGET=%s\\n" "$TARGET"\n')
     anchor='  ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
     assert script.count(anchor)==1
-    script=script.replace(anchor,'  ui/Tests/RingOwnedChecks.swift CloudMain.swift TPApplicationShortcutChecks.swift \\\n  -emit-object')
+    script=script.replace(anchor,'  ui/Tests/RingOwnedChecks.swift CloudMain.swift TPApplicationShortcutChecks.swift TPRenderedDirectoryCheck.swift \\\n  -emit-object')
     sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
     version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
@@ -99,7 +108,7 @@ try:
         for name in [f'{group}-{i}.png' for group in ('motion','baseline','flat') for i in range(11)]+[
             'carrier-circle.png','carrier-half.png','carrier-quarter.png',
             'carrier-setting-320.png','carrier-setting-393.png','directory-320.png','directory-393.png',
-            'owned-settings-shortcuts.png','owned-settings-directory.png']:
+            'owned-settings-shortcuts.png','owned-settings-directory.png','render-directory-observation.json']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r
@@ -109,6 +118,13 @@ try:
     assert r['entryOwnerChecks']==17,r
     assert r['activeSceneBootstrapUIKitCheck'] is True,r
     assert r['settingsOpenCloseReopenUIKitCheck'] is True,r
+    visible=json.loads((O/'render-directory-observation.json').read_text())
+    assert visible['status']=='RENDERED_SYSTEM_DIRECTORY_PASS',visible
+    assert visible['source']=='actualUIKitPixelsVisionOCR' and visible['storePage']=='system',visible
+    assert visible['storeRevision']==visible['expectedRevision'] and visible['renderedStateMatches'] is True,visible
+    assert all(visible[k] is True for k in ('systemTitle','calendarRow','shortcutControl','filterControl')),visible
+    assert not visible['wrongUserRow'] and not visible['oldGestureContent'],visible
+    assert (O/'owned-settings-shortcuts.png').read_bytes()!=(O/'owned-settings-directory.png').read_bytes(), 'Stale identical directory capture'
     assert type(r['applicationShortcutChecks']) is int and r['applicationShortcutChecks'] > 0,r
     marker=f"TWINPANE_APPLICATION_SHORTCUT_CHECKS_PASS count={r['applicationShortcutChecks']} realSwift=true privateLaunch=false"
     assert r['checksOutput'].splitlines().count(marker)==1
@@ -161,10 +177,11 @@ try:
     preferences=container/'Documents/preferences.json';shutil.copyfile(preferences,O/'preferences.json')
     shutil.copyfile(S/'build/state-tests/TPGeometry.o',O/'TPGeometry.o')
     run('macho',['otool','-hv','-l',str(executable)])
-    unchanged={n:h for n,h in m['stage_files'].items() if n!='ui/Tests/RingOwnedChecks.swift'}
+    unchanged={n:h for n,h in m['stage_files'].items() if n not in ('ui/Tests/RingOwnedChecks.swift','ui/TPSettingsRoot.swift')}
+    assert sha((S/'ui/TPSettingsRoot.swift').read_bytes())==sha(observed_text.encode())
     for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
     result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_99_sources_verified':m['stage_files'],
-        'other_98_stage_inputs_unchanged':unchanged,'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
+        'other_97_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
         'assertions_changed':False,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
 except Exception as error:
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})
