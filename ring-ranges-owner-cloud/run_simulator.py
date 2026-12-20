@@ -51,6 +51,7 @@ try:
     anchor='  ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
     assert script.count(anchor)==1
     script=script.replace(anchor,'  ui/Tests/RingOwnedChecks.swift CloudMain.swift \\\n  -emit-object')
+    script=script.replace(' -DTP_SCENE_RECEIPT_CHECKS=1 \\\n',' -DTP_SCENE_RECEIPT_CHECKS=1 -DTP_WINDOW_LIFECYCLE_SIM_TESTS=1 \\\n')
     sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
     version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
@@ -62,7 +63,7 @@ try:
     run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.3','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
     app=O/'TwinPaneChecks.app';app.mkdir();executable=app/'TwinPaneChecks'
     shutil.copyfile(S/'build/state-tests/RingOwnedChecks',executable);executable.chmod(0o755)
-    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.3','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{}}
+    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.3','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False,'UISceneConfigurations':{'UIWindowSceneSessionRoleApplication':[{'UISceneConfigurationName':'TwinPaneCloud','UISceneDelegateClassName':'TwinPaneRingChecks.CloudTestSceneDelegate'}]}}}
     (app/'Info.plist').write_bytes(plistlib.dumps(plist,sort_keys=True))
     run('codesign-simulator-shell',['codesign','--force','--sign','-',str(app)])
     runtime_info=json.loads(run('runtimes',['xcrun','simctl','list','runtimes','--json']))
@@ -99,16 +100,18 @@ try:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r
+    assert r['windowVisibleUIKitCheck'] is True,r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
     assert r['entryOwnerChecks']==17,r
     assert r['checksOutput'].splitlines().count('TWINPANE_ENTRY_OWNER_PASS checks=17 actualControl=true privateDirectory=false')==1
+    assert r['checksOutput'].splitlines().count('TWINPANE_WINDOW_VISIBLE_UIKIT_PASS actualNotification=true exactScene=true')==1
     assert r['checksOutput'].splitlines().count('TWINPANE_INITIAL_COMPLETION_PASS checks=26 substitutedSettings=true systemSuccess=false')==1
     assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch state completion entry motion hosted destination banner directory carriers settings'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch window-bootstrap state completion entry motion hosted destination banner directory carriers settings'.split()],phases
     endpoints = [line.split(' ', 1)[1] for line in lines if line.startswith('TWINPANE_DESTINATION_CASE ')]
     expected = ('reentrant-mount already-mounted same-bundle-wrong-card unheld-scene owner-changed '
                 'stale-retry unsupported-action active-without-hosting not-active-presenter presenter-scene-changed '

@@ -41,12 +41,13 @@ def validate(src):
     try:
         bind=extract_function(src,NAMES[0]); cb=extract_function(src,NAMES[1])
         setter=extract_function(src,NAMES[2]); install=extract_function(src,NAMES[3])
+        register=extract_function(src,"TPInstallWindowVisibleObserver")
     except ValueError as e: return False,str(e)
     tests=[
       ("observer_decl", bool(re.search(r"static\s+id\s+gWindowVisibleObserver\s*=\s*nil\s*;",src))),
       ("method_decl", bool(re.search(r"Method\s+method\s*=\s*target\s*\?\s*class_getInstanceMethod",install))),
-      ("notification_registration", "UIWindowDidBecomeVisibleNotification" in install and "addObserverForName" in install and "TPObservedWindowDidBecomeVisible(notification, target, binding)" in install),
-      ("observer_registered_before_enabled", install.find("addObserverForName") < install.find("gWindowBindingEnabled.store(true")),
+      ("notification_registration_shared", "UIWindowDidBecomeVisibleNotification" in register and "addObserverForName" in register and "TPObservedWindowDidBecomeVisible(notification, target, binding)" in register and "TPInstallWindowVisibleObserver(target, binding)" in install),
+      ("observer_registered_before_enabled", install.find("TPInstallWindowVisibleObserver(target, binding)") < install.find("gWindowBindingEnabled.store(true")),
       ("callback_target_filter", "notification.object" in cb and "isKindOfClass:target" in cb),
       ("callback_hidden_rejection", "source.isHidden" in cb and re.search(r"if\s*\(source\.isHidden\)\s*return\s*;",cb)),
       ("callback_scene_nonnull_rejection", "source.windowScene" in cb and re.search(r"if\s*\(!scene\)\s*\{[^{}]*return\s*;",cb,re.S)),

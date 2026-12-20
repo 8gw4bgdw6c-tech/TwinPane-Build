@@ -19,6 +19,14 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
     private var onMainThread: Bool { Thread.isMainThread }
 
     func application(_ application: UIApplication,
+                     configurationForConnecting session: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: "TwinPaneCloud", sessionRole: session.role)
+        configuration.delegateClass = CloudTestSceneDelegate.self
+        return configuration
+    }
+
+    func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         NSLog("[TwinPaneCloud] startup=didFinishLaunching")
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -29,15 +37,26 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
         }
         setbuf(stdout, nil)
         print("TWINPANE_PHASE launch")
-        let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = UIViewController()
-        window.makeKeyAndVisible()
-        self.window = window
-        NSLog("[TwinPaneCloud] startup=windowVisible")
+        NSLog("[TwinPaneCloud] waiting for test UIWindowScene")
         Task { @MainActor in
             var result: [String: Any]
             let code: Int32
             do {
+                var sceneWaits = 0
+                while (self.window?.windowScene?.activationState != .foregroundActive && sceneWaits < 200) {
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                    sceneWaits += 1
+                }
+                guard let window = self.window, let testScene = window.windowScene,
+                      testScene.activationState == .foregroundActive else {
+                    throw RingOwnedChecks.Failure.assertion("Simulator did not connect the test UIWindowScene")
+                }
+                print("TWINPANE_PHASE window-bootstrap")
+                guard TPRuntimeRunWindowVisibilityUIKitSimulatorCheck() else {
+                    throw RingOwnedChecks.Failure.assertion("Real UIWindowDidBecomeVisible bootstrap callback failed")
+                }
+                let windowVisibleUIKitCheck = true
+                print("TWINPANE_WINDOW_VISIBLE_UIKIT_PASS actualNotification=true exactScene=true")
                 print("TWINPANE_PHASE state")
                 let count = try RingOwnedChecks.run()
                 print("TWINPANE_PHASE completion")
@@ -62,6 +81,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                           "mainThread": self.onMainThread, "simulator": true,
                           "initialCompletionChecks": completionChecks,
                           "entryOwnerChecks": entryChecks,
+                          "windowVisibleUIKitCheck": windowVisibleUIKitCheck,
                           "systemVersion": UIDevice.current.systemVersion,
                           "bundleID": Bundle.main.bundleIdentifier!]
                 code = 0
@@ -87,6 +107,22 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
             }
         }
         return true
+    }
+}
+
+@MainActor
+final class CloudTestSceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+               options connectionOptions: UIScene.ConnectionOptions) {
+        guard let windowScene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: windowScene)
+        window.rootViewController = UIViewController()
+        self.window = window
+        window.makeKeyAndVisible()
+        (UIApplication.shared.delegate as? CloudTestDelegate)?.window = window
+        NSLog("[TwinPaneCloud] UIWindowScene connected and test window made visible")
     }
 }
 

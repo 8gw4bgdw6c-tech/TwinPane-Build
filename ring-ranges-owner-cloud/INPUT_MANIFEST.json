@@ -14,11 +14,11 @@
     "native/TPRuntimeSceneCapture.h": "de9d96f28806e07cc21b7c4dddad8c4f0c6a18209841ecad57d1488746ba9142",
     "native/TPRuntimeSceneCapture.mm": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388",
     "native/TPRuntimeSettingsEntry.mm": "e14dddda63adff3d5399c2dd81934d03a68ea167ff54674759948bbf6d36b3f1",
-    "native/TPRuntimeWindowHook.mm": "6ec41e8008bda1ad3d7dff84fd3377f9256b8bd896ee2dd3c612a6b6f320e3b6",
+    "native/TPRuntimeWindowHook.mm": "4c6ab522a60e0566f471c90123f13631424fa37f026df12cd9d02b74de17fff8",
     "native/TPSceneHost.h": "d619626cc7852b89af83750f5f37f149b470fe240d2acaf68f32edf59e13ce66",
     "native/TPSceneHost.mm": "e5eef920804ace87e74854290a14cb8fd03c253471215fb4ee347640942d51b9",
     "preferences/TPPreferencesController.m": "d6bbb8ed512dadd8a9172394a5d0c84fae62886ed012602bd5ae2073cb150ade",
-    "run-state-tests.sh": "ef8275ce79c5a39d999e8040245a65b28bfced5890f06fef0a4a9e52b9569807",
+    "run-state-tests.sh": "9b25e5d5d9adb3f82bd9ae4db8113e1c4309f7a526f55e8b382e430507b5a3e6",
     "source/TPAspectRatio.swift": "7425f6a7a38f357fe620af0bc24f8eb364efe02bfa53a6d768c2f90104d2f969",
     "source/TPCardContent.swift": "581d7e3f67760d05c2b38bd85a9bad0cb4238ebac269bd823906720afbdf5951",
     "source/TPCardHitRegion.swift": "6873ab422add30127b5a6233da68114db7f746225a80c723dd7f668c1d9891e7",
@@ -56,7 +56,7 @@
     "source/TPWindowPreferences.swift": "faed5ce8876c1f8145b6d012a69df6963ed9db157ee7d2d3e6727c905f622f77",
     "source/TPWindowStackController.swift": "c3bc9b7ceb0aa0f453320c67c7a4f9252b4319f43014f76ead92d48dd0f9bc78",
     "source/TPWindowStackView.swift": "88619248b8aef586dcf6084851bf861256daa9041bdb0416909a7d9bea92f88b",
-    "source/TwinPane-Bridging-Header.h": "d65593e8d9f641498e363aebc0b4f6664ae2e65f6d1b3f183f2c38897d28e077",
+    "source/TwinPane-Bridging-Header.h": "5a761c50ad065e2b9170c1313f59ff4fc91620a6a09b4c38d4a1ca5848897fb2",
     "source/TwinPaneChangedTransition.swift": "7e9f88b3ee2a1ec0836181f38751fd1eba9bc4cd77967d21288d054361267443",
     "source/TwinPaneOwnedRingIcons.swift": "3c1632caa7953a04c1d4865d769af75d0bb9471f4e9ecc115a77af89edd4de30",
     "source/TwinPaneOwnedRingView.swift": "ca145e47ce47e7569035f93d414d092b7d02d262007eb36eb7782d6984d384df",
@@ -98,5 +98,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "1d54c7e9d02dc22a4fe49c4d07a0bc3b8466bbedbd667e204a5a5bccaa3859e0"
+  "stage_seal_sha256": "08e4fd86fa5646e00263d9d09c49150ed045f389d892abc3edf6bf76c29539c7"
 }
