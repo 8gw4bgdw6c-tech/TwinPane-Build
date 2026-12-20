@@ -74,11 +74,15 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 try await renderCarriers(in: window, folder: documents)
                 print("TWINPANE_PHASE settings")
                 try await renderCarrierSettings(in: window, folder: documents)
+                print("TWINPANE_PHASE application-shortcuts")
+                let shortcutChecks = try TPApplicationShortcutChecks.run()
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "mainThread": self.onMainThread, "simulator": true,
                           "initialCompletionChecks": completionChecks,
                           "entryOwnerChecks": entryChecks,
                           "activeSceneBootstrapUIKitCheck": true,
+                          "applicationShortcutChecks": shortcutChecks,
+                          "settingsOpenCloseReopenUIKitCheck": true,
                           "systemVersion": UIDevice.current.systemVersion,
                           "bundleID": Bundle.main.bundleIdentifier!]
                 code = 0
@@ -122,8 +126,8 @@ final class CloudTestSceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-// The binder, Ring and settings containment here are production implementations.
-// The directory is an empty caller-owned fixture; no private catalog or app launch.
+// Binder, Ring, store and settings containment below are production code.
+// The two-app directory is a named local fixture: no private catalog or launch.
 @MainActor
 private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
     guard TPActiveSceneReconcileForSimulator(scene),
@@ -131,6 +135,20 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
         throw RingOwnedChecks.Failure.assertion("Active Scene did not create the production Ring/store")
     }
     let owner = try TPRuntimeWindowHost.currentOwner()
+    let firstID = "fixture.shortcut.notes", secondID = "fixture.shortcut.calendar"
+    var orientations: [String: Int] = [:]
+    let applications = try TPRuntimeSettingsEntry.settingsApplications([
+        ["bundleIdentifier": firstID, "displayName": "Fixture Notes", "isSystem": false,
+         "launchOrientation": 1, "image": UIImage(systemName: "note.text")!],
+        ["bundleIdentifier": secondID, "displayName": "Fixture Calendar", "isSystem": true,
+         "launchOrientation": 3, "image": UIImage(systemName: "calendar")!]
+    ], launchOrientations: &orientations)
+    try store.refreshRuntimeApplications(applications)
+    try store.apply(.setApplicationShortcut(bundleID: secondID, enabled: true))
+    try store.apply(.setApplicationShortcut(bundleID: firstID, enabled: true))
+    guard store.snapshot.headerApplicationIDs == [secondID, firstID] else {
+        throw RingOwnedChecks.Failure.assertion("Production Store did not populate header shortcuts")
+    }
     let windows = scene.windows.filter { $0.rootViewController is TPWindowStackController }
     guard windows.count == 1, let window = windows.first, !window.isHidden,
           window.windowScene === scene,
@@ -143,15 +161,60 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
         throw RingOwnedChecks.Failure.assertion("Repeated reconciliation replaced the exact owner/store")
     }
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-        TPRuntimeWindowHost.presentSettings(settings: store, configurations: NSDictionary()) { error in
+        TPRuntimeWindowHost.presentSettings(settings: store, launchOrientations: orientations) { error in
             if let error { continuation.resume(throwing: error) }
             else { continuation.resume(returning: ()) }
         }
     }
     guard store.isModifyingRing,
-          stack.children.contains(where: { $0 is TPRuntimeSettingsPresentationController }) else {
+          let presenter = stack.children.compactMap({ $0 as? TPRuntimeSettingsPresentationController }).first,
+          presenter.parent === stack else {
         throw RingOwnedChecks.Failure.assertion("Settings did not join the production host hierarchy")
     }
+    try await Task.sleep(nanoseconds: 150_000_000)
+    window.layoutIfNeeded()
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    var rendered = false
+    let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
+    let openedImage = renderer.image { _ in
+        rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }
+    guard rendered, let openedPNG = openedImage.pngData() else {
+        throw RingOwnedChecks.Failure.assertion("Settings rendered no UIKit image")
+    }
+    try openedPNG.write(to: documents.appendingPathComponent("owned-settings-shortcuts.png"))
+    try store.apply(.selectPage(.system))
+    try await Task.sleep(nanoseconds: 150_000_000)
+    let directoryImage = renderer.image { _ in
+        rendered = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+    }
+    guard rendered, let directoryPNG = directoryImage.pngData() else {
+        throw RingOwnedChecks.Failure.assertion("Application directory rendered no UIKit image")
+    }
+    try directoryPNG.write(to: documents.appendingPathComponent("owned-settings-directory.png"))
+    guard let close = presenter.view.subviews.compactMap({ $0 as? UIButton }).first(where: {
+        $0.accessibilityLabel == "关闭 TwinPane 设置"
+    }) else {
+        throw RingOwnedChecks.Failure.assertion("Production settings close control missing")
+    }
+    close.sendActions(for: .touchUpInside)
+    guard !store.isModifyingRing, presenter.parent == nil,
+          try TPRuntimeWindowHost.currentOwner() === owner,
+          !stack.children.contains(where: { $0 is TPRuntimeSettingsPresentationController }) else {
+        throw RingOwnedChecks.Failure.assertion("Actual close control did not detach only its own session")
+    }
+    try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        TPRuntimeWindowHost.presentSettings(settings: store, launchOrientations: orientations) { error in
+            if let error { continuation.resume(throwing: error) }
+            else { continuation.resume(returning: ()) }
+        }
+    }
+    guard store.isModifyingRing, store.snapshot.headerApplicationIDs == [secondID, firstID],
+          let reopened = stack.children.compactMap({ $0 as? TPRuntimeSettingsPresentationController }).first,
+          reopened !== presenter, try TPRuntimeWindowHost.currentOwner() === owner else {
+        throw RingOwnedChecks.Failure.assertion("Settings reopen lost shortcuts or replaced the exact owner")
+    }
+    print("TWINPANE_SETTINGS_CYCLE_PASS actualControl=true shortcuts=2 reopen=true privateDirectory=false privateLaunch=false")
     guard TPActiveSceneRetireForSimulator(scene), window.isHidden, window.windowScene == nil,
           !store.isModifyingRing else {
         throw RingOwnedChecks.Failure.assertion("Exact Scene retirement left a visible host or settings session")

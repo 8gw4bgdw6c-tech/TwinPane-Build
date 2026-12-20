@@ -23,12 +23,16 @@ def run(label,argv,cwd=stage,env=None):
     row={'argv':argv,'exit_code':cp.returncode,'seconds':round(time.monotonic()-start,3)}
     (O/(label+'.json')).write_text(json.dumps(row,indent=2)+'\n');print(label,'exit',cp.returncode,flush=True)
     return row
-active_selection=run('active-scene-selection',
-    ['clang++','-std=c++17','-Wall','-Wextra','-Werror',str(D/'tests/TPActiveSceneSelectionTests.cpp'),'-I',str(stage/'native'),'-o',str(O/'active_scene_selection_test')],cwd=D)
-assert active_selection['exit_code']==0
-active_execution=run('active-scene-policy-execution',[str(O/'active_scene_selection_test')],cwd=D)
-assert active_execution['exit_code']==0,active_execution
-contract=run('active-scene-contract',['python3','-B',str(D/'tests/check_active_scene_contract.py'),str(stage)],cwd=D)
+# Test inputs are sealed separately; changing a fixture requires an explicit new manifest.
+test_hashes=json.loads((D/'TEST_INPUTS_SHA256.json').read_text())
+for n,h in test_hashes.items():assert sha((D/n).read_bytes())==h,n
+native_control=run('pinned-native-control-flow',
+    ['python3','-B',str(D/'tests/run_tests.py')],cwd=D,
+    env={**os.environ,'TP_TEST_STAGE':str(stage)})
+assert native_control['exit_code']==0,native_control
+contract=run('shortcut-source-contract',
+    ['python3','-B',str(D/'tests/check_shortcut_contracts.py')],cwd=D,
+    env={**os.environ,'TP_TEST_STAGE':str(stage)})
 assert contract['exit_code']==0,contract
 xcode=run('xcode-version',['xcodebuild','-version']);assert xcode['exit_code']==0
 assert 'Xcode 16.4' in (O/'xcode-version.stdout').read_text()
@@ -49,7 +53,7 @@ for name in ('build-native.sh','run-state-tests.sh'):
     shutil.copyfile(path,O/path.name)
     rewrite[name]={'original_sha256':original,'generated_sha256':sha(text.encode()),'compiler_path_replacements':counts,'test_execution_removed':name=='run-state-tests.sh'}
 (O/'BUILD_ADAPTATION.json').write_text(json.dumps(rewrite,indent=2)+'\n')
-steps=[active_selection,active_execution,contract]
+steps=[native_control,contract]
 for label,argv in [('swift-version',[str(tool/'swiftc'),'--version']),('clang-version',[clang,'--version']),('core-build',['sh','build-native-cloud.sh']),('preferences-build',['sh','build-preferences.sh']),('state-tests-compile',['sh','run-state-tests-cloud.sh'])]:steps.append(run(label,argv,env=env))
 products=[]
 for p in sorted((stage/'build').rglob('*')):

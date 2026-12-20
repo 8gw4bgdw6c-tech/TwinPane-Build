@@ -1,0 +1,9 @@
+{
+  "tests/run_tests.py": "01516a799a54b5477577cd168d1b59260b879b00170a130bb84a75620828e48f",
+  "tests/native_shim.cpp": "ebe030e59cbacc960a6c8e4bd2a0c9de6406cef1ee31d5c8cce2ef737f9135a7",
+  "tests/native_cases.cpp": "39a0ce440f8fef157145d4984f4de392594f8a72cdc9a4b42429b38643483b7a",
+  "tests/check_shortcut_contracts.py": "e4c0c0a100d834977f447bbaed38ed3cd8eb972da352e0796062ce88f687531a",
+  "tests/TPApplicationShortcutChecks.swift": "6578932cf7c7d04f400653f9938ac8c67b08ed015672dc12545d78d58969ed7d",
+  "CLOUD57_BASELINE_SHA256.json": "a24ba8468de1b361773f91d7a771e1deeb21025bf7ddb42d9d3dbfb48436e04e",
+  "CloudMain.swift": "a4e55655b62c5289a168ad7697c1219438509c85480c183197ea27a58688d93c"
+}

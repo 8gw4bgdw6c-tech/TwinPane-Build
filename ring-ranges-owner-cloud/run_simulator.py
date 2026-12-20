@@ -42,7 +42,10 @@ try:
         transformed=transformed.replace(before,after)
     test.write_text(transformed)
     (O/'TEST_ADAPTATION.diff').write_text(''.join(difflib.unified_diff(original.splitlines(True),transformed.splitlines(True),fromfile='original',tofile='simulator-entry-only')))
+    test_hashes=json.loads((D/'TEST_INPUTS_SHA256.json').read_text())
+    for n,h in test_hashes.items():assert sha((D/n).read_bytes())==h,n
     shutil.copyfile(D/'CloudMain.swift',S/'CloudMain.swift')
+    shutil.copyfile(D/'tests/TPApplicationShortcutChecks.swift',S/'TPApplicationShortcutChecks.swift')
     script=(S/'run-state-tests.sh').read_text();assert sha(script.encode())==m['stage_files']['run-state-tests.sh']
     assert script.count('command -v ldid >/dev/null\n')==1
     script=script.split('command -v ldid >/dev/null\n')[0]
@@ -50,7 +53,7 @@ try:
     script=script.replace('. ./build-target.sh\n','. ./build-target.sh\nTARGET="$TP_SIM_TARGET"\nexport TARGET\nprintf "SIMULATOR_TARGET=%s\\n" "$TARGET"\n')
     anchor='  ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
     assert script.count(anchor)==1
-    script=script.replace(anchor,'  ui/Tests/RingOwnedChecks.swift CloudMain.swift \\\n  -emit-object')
+    script=script.replace(anchor,'  ui/Tests/RingOwnedChecks.swift CloudMain.swift TPApplicationShortcutChecks.swift \\\n  -emit-object')
     sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
     version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
@@ -95,7 +98,8 @@ try:
         if receipt.is_file():shutil.copyfile(receipt,O/'SIMULATOR_RECEIPT.json')
         for name in [f'{group}-{i}.png' for group in ('motion','baseline','flat') for i in range(11)]+[
             'carrier-circle.png','carrier-half.png','carrier-quarter.png',
-            'carrier-setting-320.png','carrier-setting-393.png','directory-320.png','directory-393.png']:
+            'carrier-setting-320.png','carrier-setting-393.png','directory-320.png','directory-393.png',
+            'owned-settings-shortcuts.png','owned-settings-directory.png']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r
@@ -104,13 +108,18 @@ try:
     assert r['initialCompletionChecks']==26,r
     assert r['entryOwnerChecks']==17,r
     assert r['activeSceneBootstrapUIKitCheck'] is True,r
+    assert r['settingsOpenCloseReopenUIKitCheck'] is True,r
+    assert type(r['applicationShortcutChecks']) is int and r['applicationShortcutChecks'] > 0,r
+    marker=f"TWINPANE_APPLICATION_SHORTCUT_CHECKS_PASS count={r['applicationShortcutChecks']} realSwift=true privateLaunch=false"
+    assert r['checksOutput'].splitlines().count(marker)==1
+    assert r['checksOutput'].splitlines().count('TWINPANE_SETTINGS_CYCLE_PASS actualControl=true shortcuts=2 reopen=true privateDirectory=false privateLaunch=false')==1
     assert r['checksOutput'].splitlines().count('TWINPANE_ACTIVE_SCENE_UIKIT_PASS actualHost=true actualRing=true privateDirectory=false')==1
     assert r['checksOutput'].splitlines().count('TWINPANE_ENTRY_OWNER_PASS checks=17 actualControl=true privateDirectory=false')==1
     assert r['checksOutput'].splitlines().count('TWINPANE_INITIAL_COMPLETION_PASS checks=26 substitutedSettings=true systemSuccess=false')==1
     assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap state completion entry motion hosted destination banner directory carriers settings'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap state completion entry motion hosted destination banner directory carriers settings application-shortcuts'.split()],phases
     endpoints = [line.split(' ', 1)[1] for line in lines if line.startswith('TWINPANE_DESTINATION_CASE ')]
     expected = ('reentrant-mount already-mounted same-bundle-wrong-card unheld-scene owner-changed '
                 'stale-retry unsupported-action active-without-hosting not-active-presenter presenter-scene-changed '
@@ -144,6 +153,11 @@ try:
         image=(O/name).read_bytes()
         assert image[:8]==b'\x89PNG\r\n\x1a\n' and struct.unpack_from('>II',image,16)==(width*2,int(match.group(1))*2),name
     assert all((O/f'{prefix}-{idx}.png').is_file() for prefix in ('motion','baseline','flat') for idx in range(11))
+    for name in ('owned-settings-shortcuts.png','owned-settings-directory.png'):
+        image=(O/name).read_bytes()
+        assert image[:8]==b'\x89PNG\r\n\x1a\n' and len(image)>10000,name
+        width,height=struct.unpack_from('>II',image,16)
+        assert width>300 and height>600,(name,width,height)
     preferences=container/'Documents/preferences.json';shutil.copyfile(preferences,O/'preferences.json')
     shutil.copyfile(S/'build/state-tests/TPGeometry.o',O/'TPGeometry.o')
     run('macho',['otool','-hv','-l',str(executable)])
