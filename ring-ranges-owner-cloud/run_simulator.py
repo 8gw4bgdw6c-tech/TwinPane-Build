@@ -29,7 +29,7 @@ try:
         for member in z.getmembers():
             p=Path(member.name);assert member.isfile() and not p.is_absolute() and '..' not in p.parts
             dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.extractfile(member).read())
-    assert len(m['stage_files'])==99 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
+    assert len(m['stage_files'])==100 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
     for n,h in m['stage_files'].items(): assert sha((S/n).read_bytes())==h,n
     test=S/'ui/Tests/RingOwnedChecks.swift';original=test.read_text()
     replacements=[('@main\n',''),('static func main() throws {','static func run() throws -> Int {'),
@@ -180,8 +180,8 @@ try:
     unchanged={n:h for n,h in m['stage_files'].items() if n not in ('ui/Tests/RingOwnedChecks.swift','ui/TPSettingsRoot.swift')}
     assert sha((S/'ui/TPSettingsRoot.swift').read_bytes())==sha(observed_text.encode())
     for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
-    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_99_sources_verified':m['stage_files'],
-        'other_97_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
+    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_100_sources_verified':m['stage_files'],
+        'other_98_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
         'assertions_changed':False,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
 except Exception as error:
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})

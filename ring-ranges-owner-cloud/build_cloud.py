@@ -12,7 +12,7 @@ with tarfile.open(archive,'r:gz') as z:
     for m in z.getmembers():
         p=Path(m.name);assert m.isfile() and not p.is_absolute() and '..' not in p.parts
         b=z.extractfile(m).read();q=root/p;q.parent.mkdir(parents=True,exist_ok=True);q.write_bytes(b)
-assert len(manifest['stage_files'])==99
+assert len(manifest['stage_files'])==100
 assert {str(p.relative_to(stage)) for p in stage.rglob('*') if p.is_file()}==set(manifest['stage_files'])
 for n,h in manifest['stage_files'].items():assert sha((stage/n).read_bytes())==h,n
 (O/'INPUT_READBACK.json').write_text(json.dumps({'stage_sha256':manifest['stage_files'],'archive':meta,'stage_seal_sha256':manifest['stage_seal_sha256']},indent=2)+'\n')
