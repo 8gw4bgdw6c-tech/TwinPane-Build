@@ -42,6 +42,7 @@ def contracts(src):
     require("append-once", "if !next.shortcutApplicationIDs.contains(bundleID) { next.shortcutApplicationIDs.append(bundleID) }" in branch)
     require("ordered-removal", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }" in branch)
     require("ratio-isolation", "tidyRatios = false" in branch and "if tidyRatios && next.tidyCustom" in s)
+    require("edge-ratio-isolation", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }" in s)
     noop = s.find("guard next != preferences || page != snapshot.page || filter != snapshot.filter else")
     candidate = s.find("let candidate = try Self.makeSnapshot")
     write = s.find("try JSONEncoder().encode(next).write(to: url, options: .atomic)")
@@ -81,7 +82,8 @@ mutations = [
     ("store", "guard !bundleID.trimmingCharacters", "if !bundleID.trimmingCharacters", "directory-validation"),
     ("store", "if !next.shortcutApplicationIDs.contains(bundleID)", "if true", "append-once"),
     ("store", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }", "", "ordered-removal"),
-    ("store", "tidyRatios = false", "", "ratio-isolation"),
+    ("store", "tidyRatios = false\n        case .setApplicationEnabled", "tidyRatios = true\n        case .setApplicationEnabled", "ratio-isolation"),
+    ("store", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }", "", "edge-ratio-isolation"),
     ("store", "guard next != preferences || page != snapshot.page || filter != snapshot.filter else", "guard true else", "transaction-order"),
     ("store", "try JSONEncoder().encode(next).write(to: url, options: .atomic)", "", "transaction-order"),
     ("store", "headerApplicationIDs: callerHeaderIDs, persistent:", "headerApplicationIDs: snapshot.headerApplicationIDs, persistent:", "immutable-seed"),
@@ -137,7 +139,12 @@ for relative, expected in baseline.items():
         changed.append(relative)
 expected_changed = set(PATHS.values()) | {
     "native/TPActiveSceneSelection.h", "native/TPRuntimeActiveSceneBootstrap.mm", "native/TPRuntimeApplications.mm", "source/TPRuntimeWindowHost.swift",
-    "native/TPRuntimeSettingsEntry.mm", "preferences/TPPreferencesController.m", "source/TwinPane-Bridging-Header.h"}
+    "native/TPRuntimeSettingsEntry.mm", "preferences/TPPreferencesController.m", "source/TwinPane-Bridging-Header.h",
+    "ui/TPSettingsCatalog.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
+    "source/TPCardRenderer.swift", "source/TPWindowModel.swift", "source/TPEdgeActivationRegions.swift",
+    "source/TPRingSelectionOwner.swift", "source/TPRingWindowItem.swift", "source/TPRuntimeFirstLaunch.swift",
+    "source/TPSystemRingInput.swift", "source/TwinPaneOwnedRingIcons.swift", "source/TwinPaneOwnedRingView.swift",
+    "source/TwinPaneRingState.swift", "source/TwinPaneRingWindowIcons.swift"}
 assert set(changed) == expected_changed, ("unexpected production change", changed)
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())

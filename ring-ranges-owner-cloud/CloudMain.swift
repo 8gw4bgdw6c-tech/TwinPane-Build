@@ -76,7 +76,21 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 try await renderCarrierSettings(in: window, folder: documents)
                 print("TWINPANE_PHASE application-shortcuts")
                 let shortcutChecks = try TPApplicationShortcutChecks.run()
+                print("TWINPANE_PHASE edge-ranges")
+                var edgeCount = 0
+                try TPEdgeRangeChecks.run { passed, label in
+                    guard passed else { throw RingOwnedChecks.Failure.assertion("edge: " + label) }
+                    edgeCount += 1
+                }
+                print("TWINPANE_EDGE_RANGES_PASS count=\(edgeCount) systemTouch=false")
+                print("TWINPANE_PHASE ring-shortcuts")
+                try TPRingShortcutChecks.run()
+                print("TWINPANE_PHASE card-gestures")
+                let gestureCount = try TPCardGestureChecks.run()
+                print("TWINPANE_CARD_GESTURES_PASS count=\(gestureCount) realScene=false")
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
+                          "edgeRangeChecks": edgeCount, "cardGestureChecks": gestureCount,
+                          "ringShortcutFixture": true,
                           "mainThread": self.onMainThread, "simulator": true,
                           "initialCompletionChecks": completionChecks,
                           "entryOwnerChecks": entryChecks,
