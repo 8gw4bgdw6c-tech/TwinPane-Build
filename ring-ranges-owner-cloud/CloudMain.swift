@@ -326,7 +326,7 @@ private func renderCarriers(in window: UIWindow, folder: URL) async throws {
         let layout = TwinPaneRingItemLayout(radius: ring.radius, iconWidth: ring.iconWidth,
             localSweepDegrees: ring.tailDegree, distributedSweepDegrees: ring.tailDegree)
         let groups = ring.rebuildRanges(using: layout, itemCount: items.count)
-        let icons = TwinPaneRingWindowIcons(items: items, layout: layout, groups: groups) { item, i, angle, radius in
+        let icons = TwinPaneRingWindowIcons(items: items.map(TPRingItem.window), layout: layout, groups: groups) { item, i, angle, radius in
             ring.iconParameters(for: item, index: i, polarRadians: angle, polarRadius: radius, capture: capture,
                 firstRotationRadians: rotations.first, counterRotationRadians: rotations.counter, mirrorX: 1, mirrorY: 1)
         }

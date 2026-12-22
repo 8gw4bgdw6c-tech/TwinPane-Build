@@ -5,7 +5,7 @@
   "tests/check_shortcut_contracts.py": "31ab4c0080121c0f1a6be4d83aadc46e3a42dc994a8d66184a2ec6359181e603",
   "tests/TPApplicationShortcutChecks.swift": "6578932cf7c7d04f400653f9938ac8c67b08ed015672dc12545d78d58969ed7d",
   "CLOUD57_BASELINE_SHA256.json": "a24ba8468de1b361773f91d7a771e1deeb21025bf7ddb42d9d3dbfb48436e04e",
-  "CloudMain.swift": "e31c62cfed77fe6a97272c51b260af116b36fd404815b8df3b9600b04c932ce2",
+  "CloudMain.swift": "fc718761b867c207e062b1bacd8d8e278b2858da81a6dabdc52ff0c9dc553b74",
   "tests/TPRenderedDirectoryCheck.swift": "8daa4e87488142f0719f4c6d6f9d5e7cf98bb3e3108d51658bfc9e185a7bdc2b",
   "run_simulator.py": "09ca424d85302b70ec5ffa20245d5451d77ae2aa695e5e7ef973fe1587eea21a",
   "tests/TPEdgeRangeChecks.swift": "3af3cba2e0cd59345186f53a213fa57c889d8970e1ed24b1538b629a90ab8d55",
