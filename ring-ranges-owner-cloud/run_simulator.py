@@ -18,6 +18,40 @@ def run(label,argv,**kwargs):
     print(label,cp.returncode,flush=True)
     if cp.returncode: raise RuntimeError(f'{label} exit={cp.returncode}; see captured diagnostics')
     return (O/(label+'.stdout')).read_text()
+launch_boundary_events=[]
+def run_launch_with_boundary(argv,marker,timeout=180):
+    label='launch';started=time.monotonic();last='';seen_marker_lines=0
+    out_path=O/(label+'.stdout');err_path=O/(label+'.stderr')
+    with out_path.open('wb') as out,err_path.open('wb') as err:
+        process=subprocess.Popen(argv,stdout=out,stderr=err)
+        while True:
+            if marker.is_file():
+                current=marker.read_text(errors='replace')
+                if current!=last:
+                    last=current
+                    try:
+                        records=[json.loads(line) for line in current.splitlines() if line.strip()]
+                        launch_boundary_events.extend(records[seen_marker_lines:]);seen_marker_lines=len(records)
+                    except json.JSONDecodeError: pass
+                    print('Simulator launch boundary',current.strip().splitlines()[-1],flush=True)
+            code=process.poll()
+            if code is not None:
+                row={'label':label,'argv':argv,'host_pid':process.pid,'exit':code,'outcome':'returned','seconds':round(time.monotonic()-started,3)}
+                commands.append(row);print(label,code,flush=True)
+                if code: raise RuntimeError(f'{label} exit={code}; see captured diagnostics')
+                return out_path.read_text()
+            elapsed=time.monotonic()-started
+            if elapsed>=timeout:
+                process.kill();process.wait()
+                row={'label':label,'argv':argv,'host_pid':process.pid,'exit':None,'outcome':'timeout','timeout_seconds':timeout,'seconds':round(elapsed,3)}
+                commands.append(row);print(label,'timeout',flush=True)
+                if marker.is_file():
+                    try:
+                        records=[json.loads(line) for line in marker.read_text(errors='replace').splitlines() if line.strip()]
+                        launch_boundary_events.clear();launch_boundary_events.extend(records)
+                    except json.JSONDecodeError: pass
+                raise subprocess.TimeoutExpired(argv,timeout)
+            time.sleep(0.5)
 result={'status':'SIMULATOR_NOT_RUN','product_signing':False,'device_access':False}
 try:
     m=json.loads((B/'INPUT_MANIFEST.json').read_text());a=json.loads((B/'ARCHIVE.json').read_text())
@@ -89,11 +123,11 @@ try:
     container=Path(run('container',['xcrun','simctl','get_app_container',udid,plist['CFBundleIdentifier'],'data']).strip())
     documents=container/'Documents'
     if not container.is_absolute() or not container.is_dir():raise RuntimeError('Missing simulator data container')
-    receipt=documents/'cloud-result.json';trace=documents/'checks.stdout'
-    if receipt.exists() or trace.exists():raise RuntimeError('Unexpected prior test output in fresh simulator')
+    receipt=documents/'cloud-result.json';trace=documents/'checks.stdout';startup_marker=documents/'launch-boundary.json'
+    if receipt.exists() or trace.exists() or startup_marker.exists():raise RuntimeError('Unexpected prior test output in fresh simulator')
     started=time.monotonic()
     try:
-        run('launch',['xcrun','simctl','launch',udid,plist['CFBundleIdentifier']],timeout=180)
+        run_launch_with_boundary(['xcrun','simctl','launch',udid,plist['CFBundleIdentifier']],startup_marker,timeout=180)
         deadline=time.monotonic()+240
         while not receipt.is_file():
             if time.monotonic()>=deadline:raise TimeoutError('No atomic cloud-result.json within 240s of launch')
@@ -104,6 +138,12 @@ try:
             progress=trace.read_bytes();(O/'checks.stdout').write_bytes(progress)
             result['last_progress']=progress.decode('utf-8',errors='replace').splitlines()[-3:]
             print('Last simulator progress',result['last_progress'],flush=True)
+        if startup_marker.is_file():
+            shutil.copyfile(startup_marker,O/'launch-boundary.json')
+            try: result['launch_boundary_events']=[json.loads(line) for line in startup_marker.read_text().splitlines() if line.strip()]
+            except json.JSONDecodeError as marker_error: result['launch_boundary_parse_error']=repr(marker_error)
+        else:
+            result['launch_boundary_events']=launch_boundary_events.copy()
         if receipt.is_file():shutil.copyfile(receipt,O/'SIMULATOR_RECEIPT.json')
         for name in [f'{group}-{i}.png' for group in ('motion','baseline','flat') for i in range(11)]+[
             'carrier-circle.png','carrier-half.png','carrier-quarter.png',
@@ -188,7 +228,8 @@ except Exception as error:
     (O/'exception.txt').write_text(traceback.format_exc())
     # Diagnose only this cloud simulator. Never relaunch, restart or declare success here.
     boundary={'original_error':repr(error),'commands_before_diagnostics':list(commands),
-        'simulatorUDID':result.get('simulatorUDID'),'diagnostic_errors':{}}
+        'simulatorUDID':result.get('simulatorUDID'),'launch_boundary_events':result.get('launch_boundary_events',[]),
+        'diagnostic_errors':{}}
     if result.get('simulatorUDID'):
         probe_udid=result['simulatorUDID']
         probes=[('failure-processes',['xcrun','simctl','spawn',probe_udid,'launchctl','list']),

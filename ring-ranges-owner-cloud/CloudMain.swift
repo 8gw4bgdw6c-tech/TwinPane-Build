@@ -3,10 +3,32 @@ import SwiftUI
 import Foundation
 import Darwin
 
+private enum CloudLaunchBoundary {
+    static let url = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        .appendingPathComponent("Documents", isDirectory: true)
+        .appendingPathComponent("launch-boundary.json")
+
+    static func record(_ phase: String) {
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            var previous = Data()
+            if FileManager.default.fileExists(atPath: url.path) {
+                previous = try Data(contentsOf: url)
+            }
+            let event: [String: Any] = ["phase": phase, "uptime": ProcessInfo.processInfo.systemUptime]
+            let line = try JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) + Data([10])
+            try (previous + line).write(to: url, options: .atomic)
+            NSLog("[TwinPaneCloud] startup-boundary phase=%@", phase)
+        } catch {
+            NSLog("[TwinPaneCloud] startup-boundary write failed phase=%@ error=%@", phase, String(describing: error))
+        }
+    }
+}
+
 @main
 enum CloudMain {
     static func main() {
-        NSLog("[TwinPaneCloud] startup=main")
+        CloudLaunchBoundary.record("main-entered")
         UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil,
                           NSStringFromClass(CloudTestDelegate.self))
     }
@@ -21,6 +43,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        CloudLaunchBoundary.record("scene-configuration-requested")
         let configuration = UISceneConfiguration(name: "TwinPaneCloud", sessionRole: session.role)
         configuration.delegateClass = CloudTestSceneDelegate.self
         return configuration
@@ -28,6 +51,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        CloudLaunchBoundary.record("didFinishLaunching-entered")
         NSLog("[TwinPaneCloud] startup=didFinishLaunching")
         let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         let trace = documents.appendingPathComponent("checks.stdout")
@@ -35,9 +59,11 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
             perror("CLOUD_TRACE_OPEN_FAILED")
             exit(2)
         }
+        CloudLaunchBoundary.record("stdout-trace-opened")
         setbuf(stdout, nil)
         print("TWINPANE_PHASE launch")
         NSLog("[TwinPaneCloud] waiting for the test UIWindowScene")
+        CloudLaunchBoundary.record("test-task-scheduled")
         Task { @MainActor in
             var result: [String: Any]
             let code: Int32
@@ -51,6 +77,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                       scene.activationState == .foregroundActive else {
                     throw RingOwnedChecks.Failure.assertion("Missing active simulator UIWindowScene")
                 }
+                CloudLaunchBoundary.record("foreground-scene-active")
                 print("TWINPANE_PHASE active-scene-bootstrap")
                 try await checkActiveSceneBootstrap(in: scene)
                 print("TWINPANE_ACTIVE_SCENE_UIKIT_PASS actualHost=true actualRing=true privateDirectory=false")
@@ -117,11 +144,13 @@ final class CloudTestSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
                options connectionOptions: UIScene.ConnectionOptions) {
+        CloudLaunchBoundary.record("scene-will-connect-entered")
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIViewController()
         self.window = window
         window.makeKeyAndVisible()
+        CloudLaunchBoundary.record("scene-window-visible")
         (UIApplication.shared.delegate as? CloudTestDelegate)?.window = window
     }
 }
