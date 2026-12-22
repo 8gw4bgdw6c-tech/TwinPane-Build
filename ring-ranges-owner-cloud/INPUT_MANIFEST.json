@@ -12,7 +12,7 @@
     "native/TPRingMaterialBridge.m": "0300337bf653a18b3e38e943f781fdbdd750048c157dcb65a4ebda050b483685",
     "native/TPRuntimeActiveSceneBootstrap.mm": "6dca3e3b450510484596bbc2035422e3a916c635b44d6b739f962fb5bdfeb5a0",
     "native/TPRuntimeApplications.h": "13524ab5cbf20c3143b7d0feaf54feed2a0a01ffd80256ead1eab81dad4f5b4e",
-    "native/TPRuntimeApplications.mm": "3fe030afdd154ced25eb70bcfebbc93433b2e711ae031bd2dba2dfedb4758484",
+    "native/TPRuntimeApplications.mm": "45e4c5ad17817cd3e7a32a42bd32b157a56575dd0583d598df6ffc2b7f4a21bd",
     "native/TPRuntimeSceneCapture.h": "de9d96f28806e07cc21b7c4dddad8c4f0c6a18209841ecad57d1488746ba9142",
     "native/TPRuntimeSceneCapture.mm": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388",
     "native/TPRuntimeSettingsDiagnostics.h": "3d3fdf72dfdc503409a4e4ba7becfe120cff62178fe5347108d74dde6bb14f05",
@@ -101,5 +101,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "c3dbd6db3549fab808147e986502f33eed70f46a2815bc853ff06d4316205f3c"
+  "stage_seal_sha256": "1379a77ccde4b220536ebbc0192951ce3ce11957b017172e42c7923eef552ffb"
 }
