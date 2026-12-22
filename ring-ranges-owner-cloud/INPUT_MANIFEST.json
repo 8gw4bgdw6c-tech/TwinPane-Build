@@ -12,15 +12,15 @@
     "native/TPRingMaterialBridge.m": "0300337bf653a18b3e38e943f781fdbdd750048c157dcb65a4ebda050b483685",
     "native/TPRuntimeActiveSceneBootstrap.mm": "6dca3e3b450510484596bbc2035422e3a916c635b44d6b739f962fb5bdfeb5a0",
     "native/TPRuntimeApplications.h": "13524ab5cbf20c3143b7d0feaf54feed2a0a01ffd80256ead1eab81dad4f5b4e",
-    "native/TPRuntimeApplications.mm": "459afbaa5938a3cbd6b3b271638d029657164821c51c4f001b2d9f58adca1255",
+    "native/TPRuntimeApplications.mm": "2738f9a690eaf384182b75af9012340811133bd82ae7c6c766e1cb4fc0e00a04",
     "native/TPRuntimeSceneCapture.h": "de9d96f28806e07cc21b7c4dddad8c4f0c6a18209841ecad57d1488746ba9142",
     "native/TPRuntimeSceneCapture.mm": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388",
     "native/TPRuntimeSettingsDiagnostics.h": "3d3fdf72dfdc503409a4e4ba7becfe120cff62178fe5347108d74dde6bb14f05",
-    "native/TPRuntimeSettingsEntry.mm": "99ed31423925239a3a3cce375a67e7d330ec15be977178a32e4ec3df5cd695ee",
+    "native/TPRuntimeSettingsEntry.mm": "6dc7c09ebb3d6c194d6013bce47a3a976a95bf3e2e5c2a8b8ff415eee1cd8fe5",
     "native/TPRuntimeWindowHook.mm": "a39b7cb5fb2b51b05b7aabb2a4e97d3043ced19f1e9f5d64a15535473cf68fe4",
     "native/TPSceneHost.h": "d619626cc7852b89af83750f5f37f149b470fe240d2acaf68f32edf59e13ce66",
     "native/TPSceneHost.mm": "e5eef920804ace87e74854290a14cb8fd03c253471215fb4ee347640942d51b9",
-    "preferences/TPPreferencesController.m": "c9225a3a750f5188f082f6abc10a4784a7590e46e64089cd37d405a0c5d7f1c2",
+    "preferences/TPPreferencesController.m": "49c3fd5271b0d9ba2d6fa15a020eb929c93e4e4c2f0fedea4147a60b735f1fc0",
     "run-state-tests.sh": "ef6ac43ebaec8d16d264c6b3553b9bfe59dde058f8b88b77f5be79d9cae79544",
     "source/TPAspectRatio.swift": "7425f6a7a38f357fe620af0bc24f8eb364efe02bfa53a6d768c2f90104d2f969",
     "source/TPCardContent.swift": "581d7e3f67760d05c2b38bd85a9bad0cb4238ebac269bd823906720afbdf5951",
@@ -101,5 +101,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "4a4ede46f8de36921cde16bddd99d4b00c5d0cca4249cdaf6c45864207e03677"
+  "stage_seal_sha256": "fba18e1e117762030bbebd47aea9d80761d090d836bb0817b01e2d2e50bd3a22"
 }

@@ -136,7 +136,7 @@ for relative, expected in baseline.items():
     if actual != expected:
         changed.append(relative)
 expected_changed = set(PATHS.values()) | {
-    "native/TPActiveSceneSelection.h", "native/TPRuntimeActiveSceneBootstrap.mm", "source/TPRuntimeWindowHost.swift",
+    "native/TPActiveSceneSelection.h", "native/TPRuntimeActiveSceneBootstrap.mm", "native/TPRuntimeApplications.mm", "source/TPRuntimeWindowHost.swift",
     "native/TPRuntimeSettingsEntry.mm", "preferences/TPPreferencesController.m", "source/TwinPane-Bridging-Header.h"}
 assert set(changed) == expected_changed, ("unexpected production change", changed)
 for relative in changed:
