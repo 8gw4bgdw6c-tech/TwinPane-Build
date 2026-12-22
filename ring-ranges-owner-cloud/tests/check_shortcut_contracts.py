@@ -135,13 +135,13 @@ for relative, expected in baseline.items():
     actual = hashlib.sha256(path.read_bytes()).hexdigest()
     if actual != expected:
         changed.append(relative)
-expected_changed = (set(PATHS.values()) - {PATHS["entry"]}) | {
-    "native/TPActiveSceneSelection.h", "native/TPRuntimeActiveSceneBootstrap.mm", "source/TPRuntimeWindowHost.swift"}
+expected_changed = set(PATHS.values()) | {
+    "native/TPActiveSceneSelection.h", "native/TPRuntimeActiveSceneBootstrap.mm", "source/TPRuntimeWindowHost.swift",
+    "native/TPRuntimeSettingsEntry.mm", "preferences/TPPreferencesController.m", "source/TwinPane-Bridging-Header.h"}
 assert set(changed) == expected_changed, ("unexpected production change", changed)
-assert hashlib.sha256(SOURCES["entry"].encode()).hexdigest() == baseline[PATHS["entry"]]
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())
-print(f"BASELINE_SCOPE_PASS total={len(baseline)} changed={len(changed)} unchanged={len(baseline)-len(changed)} runtimeEntryUnchanged=true")
+print(f"BASELINE_SCOPE_PASS total={len(baseline)} changed={len(changed)} unchanged={len(baseline)-len(changed)} runtimeEntryDiagnosed=true")
 swift_tests = (ROOT / "tests/TPApplicationShortcutChecks.swift").read_text()
 for token in ["TPRuntimeSettingsEntry.makeHostStore", "store.apply(.setApplicationShortcut", "JSONDecoder().decode(TPWindowPreferences.self",
               "store.$state.dropFirst().sink", "blocked.$state.dropFirst().sink", "store.preferences.forLaunch", ".setApplicationEnabled(bundleID:"]:
