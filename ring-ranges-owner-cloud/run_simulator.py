@@ -114,7 +114,8 @@ try:
             'carrier-circle.png','carrier-half.png','carrier-quarter.png',
             'carrier-setting-320.png','carrier-setting-393.png','directory-320.png','directory-393.png',
             'owned-settings-shortcuts.png','owned-settings-directory.png','render-directory-observation.json',
-            'editor-both.png','editor-left.png']:
+            'editor-both.png','editor-left.png',
+            'corner-zero-first.png','corner-zero-repeat.png','corner-zero-fresh.png']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
     r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r

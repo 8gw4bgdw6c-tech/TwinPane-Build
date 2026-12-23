@@ -7,12 +7,12 @@
   "CLOUD57_BASELINE_SHA256.json": "a24ba8468de1b361773f91d7a771e1deeb21025bf7ddb42d9d3dbfb48436e04e",
   "CloudMain.swift": "0eea28f9286a9e25193f28dfbd1580d7a3181de9bc767a63c11f734b3f7c51c0",
   "tests/TPRenderedDirectoryCheck.swift": "8daa4e87488142f0719f4c6d6f9d5e7cf98bb3e3108d51658bfc9e185a7bdc2b",
-  "run_simulator.py": "a96a510e00d2cb53b82c23dd3427bf21f9dea6fd238d201f948d67ab47c5c596",
+  "run_simulator.py": "4a2f5760977970f569e3f3a9912e83497bed6f366275feb137d3cdb6f9757c4d",
   "tests/TPEdgeRangeChecks.swift": "3af3cba2e0cd59345186f53a213fa57c889d8970e1ed24b1538b629a90ab8d55",
   "tests/TPCardGestureChecks.swift": "fd3c0988b0c93672960e5249d9896b25393d9861ff3236cc26dba915dba1a4fd",
   "tests/TPRingShortcutChecks.swift": "21aefd6dbc4250c266efab0226c6669a96bfb68b5d0a0dba4f6daf8e62ecd0a0",
   "tests/TPGesturePortChecks.swift": "9bd1e8df13a261cb0faee12210745d29f484044d7206c154c19df477d6ecee57",
   "tests/TPCardHandleUIKitChecks.swift": "8c3760715f3bbd6cafbf4156222672a8fc561bd1e09c9c9435062f11b7f8b7b7",
-  "tests/TPCardCornerChecks.swift": "7a0faf91b6240ba09dc5cfc8be48e4440665f3f60cffc1d3a1a69ae8c5b42f4b",
+  "tests/TPCardCornerChecks.swift": "157a2e987560ab0ff1e3588b1c81e5b7363fa71fcc2aa9885e45d82fd640b739",
   "tests/TPMiniPortChecks.swift": "16861e7c8a68147c06aae30a7e390d2eb17d964c769cfc15ed22150849fa5f61"
 }
