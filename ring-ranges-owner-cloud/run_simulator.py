@@ -56,6 +56,7 @@ try:
     shutil.copyfile(D/'tests/TPApplicationShortcutChecks.swift',S/'TPApplicationShortcutChecks.swift')
     shutil.copyfile(D/'tests/TPRenderedDirectoryCheck.swift',S/'TPRenderedDirectoryCheck.swift')
     extra_swift = ['TPEdgeRangeChecks.swift', 'TPRingShortcutChecks.swift', 'TPCardGestureChecks.swift']
+    extra_swift += ['TPGesturePortChecks.swift', 'TPCardHandleUIKitChecks.swift', 'TPCardCornerChecks.swift', 'TPMiniPortChecks.swift']
     for name in extra_swift:
         assert 'tests/'+name in test_hashes
         shutil.copyfile(D/'tests'/name,S/name)
@@ -140,9 +141,14 @@ try:
     assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardHandleUIKitChecks TPCardCornerChecks TPMiniPortChecks'.split()],phases
     assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==86 and r['cardGestureChecks']==466,r
     assert r['ringShortcutFixture'] is True
+    assert r['mountedHandles']==['active','editing','restored']
+    assert type(r['TPGesturePortChecks']) is int and r['TPGesturePortChecks']==81 and lines.count('TWINPANE_TPGesturePortChecks_PASS count=81')==1, 'TPGesturePortChecks'
+    assert type(r['TPCardHandleUIKitChecks']) is int and r['TPCardHandleUIKitChecks']==2 and lines.count('TWINPANE_TPCardHandleUIKitChecks_PASS count=2')==1, 'TPCardHandleUIKitChecks'
+    assert type(r['TPCardCornerChecks']) is int and r['TPCardCornerChecks']==18 and lines.count('TWINPANE_TPCardCornerChecks_PASS count=18')==1, 'TPCardCornerChecks'
+    assert type(r['TPMiniPortChecks']) is int and r['TPMiniPortChecks']==61 and lines.count('TWINPANE_TPMiniPortChecks_PASS count=61')==1, 'TPMiniPortChecks'
     for marker in ('TWINPANE_EDGE_RANGES_PASS count=86 systemTouch=false',
                    'TWINPANE_RING_SHORTCUT_PASS catalog=fixture dispatch=fixture systemLaunch=false',
                    'TWINPANE_CARD_GESTURES_PASS count=466 realScene=false'):
@@ -195,7 +201,7 @@ try:
     for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
     result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_100_sources_verified':m['stage_files'],
         'other_98_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
-        'assertions_changed':False,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
+        'assertions_changed':True,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
 except Exception as error:
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})
     (O/'exception.txt').write_text(traceback.format_exc())

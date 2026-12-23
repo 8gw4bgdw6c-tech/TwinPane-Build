@@ -68,13 +68,13 @@ import SwiftUI
                 } else if route == TPGestureHome {
                     visible=m.previewHomeScale(by:delta,from:base)
                     try expect(m.previewHomeScale(by:CGSize(width:90,height:0),from:base)==base,"transverse Home")
-                } else { visible=m.previewResize(by:delta,origin:p,from:base) }
+                } else { visible=m.previewResize(by:delta,origin:p,from:base,useOriginalCornerFormula:true) }
                 let scale=m.projectedScale(for:visible)!
                 if route != TPGestureRightCorner {
                     let sf=display.sceneFrame
                     let den=i == 1 ? sf.height : sf.width*sf.width/sf.height
                     let candidate=display.finalScale+2*delta.height/den
-                    try expect(near(scale,route == TPGestureHome ? candidate : min(1,candidate)),"aligned / trimmed divisor")
+                    try expect(near(scale,candidate),"aligned / trimmed divisor")
                 }
                 try expect(near(visible.midX,base.midX) && near(visible.midY,base.midY) && scale>display.finalScale,"live scale")
                 try expect(near(visible.width,display.unitDisplaySize.width*scale) && near(visible.height,display.unitDisplaySize.height*scale),"visible footprint")

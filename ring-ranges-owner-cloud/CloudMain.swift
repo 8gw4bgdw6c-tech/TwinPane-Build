@@ -52,7 +52,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                     throw RingOwnedChecks.Failure.assertion("Missing active simulator UIWindowScene")
                 }
                 print("TWINPANE_PHASE active-scene-bootstrap")
-                try await checkActiveSceneBootstrap(in: scene)
+                let mountedHandles = try await checkActiveSceneBootstrap(in: scene)
                 print("TWINPANE_ACTIVE_SCENE_UIKIT_PASS actualHost=true actualRing=true privateDirectory=false")
                 print("TWINPANE_PHASE state")
                 let count = try RingOwnedChecks.run()
@@ -88,9 +88,26 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 print("TWINPANE_PHASE card-gestures")
                 let gestureCount = try TPCardGestureChecks.run()
                 print("TWINPANE_CARD_GESTURES_PASS count=\(gestureCount) realScene=false")
+                print("TWINPANE_PHASE TPGesturePortChecks")
+                let countTPGesturePortChecks = try TPGesturePortChecks.run()
+                print("TWINPANE_TPGesturePortChecks_PASS count=\(countTPGesturePortChecks)")
+                print("TWINPANE_PHASE TPCardHandleUIKitChecks")
+                let countTPCardHandleUIKitChecks = try await checkCardHandles(in: window)
+                print("TWINPANE_TPCardHandleUIKitChecks_PASS count=\(countTPCardHandleUIKitChecks)")
+                print("TWINPANE_PHASE TPCardCornerChecks")
+                let countTPCardCornerChecks = try TPCardCornerChecks.run(in: window)
+                print("TWINPANE_TPCardCornerChecks_PASS count=\(countTPCardCornerChecks)")
+                print("TWINPANE_PHASE TPMiniPortChecks")
+                let countTPMiniPortChecks = try TPMiniPortChecks.run()
+                print("TWINPANE_TPMiniPortChecks_PASS count=\(countTPMiniPortChecks)")
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "edgeRangeChecks": edgeCount, "cardGestureChecks": gestureCount,
                           "ringShortcutFixture": true,
+                          "mountedHandles": mountedHandles,
+                          "TPGesturePortChecks": countTPGesturePortChecks,
+                          "TPCardHandleUIKitChecks": countTPCardHandleUIKitChecks,
+                          "TPCardCornerChecks": countTPCardCornerChecks,
+                          "TPMiniPortChecks": countTPMiniPortChecks,
                           "mainThread": self.onMainThread, "simulator": true,
                           "initialCompletionChecks": completionChecks,
                           "entryOwnerChecks": entryChecks,
@@ -143,7 +160,7 @@ final class CloudTestSceneDelegate: UIResponder, UIWindowSceneDelegate {
 // Binder, Ring, store and settings containment below are production code.
 // The two-app directory is a named local fixture: no private catalog or launch.
 @MainActor
-private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
+private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> [String] {
     guard TPActiveSceneReconcileForSimulator(scene),
           let store = try TPRuntimeWindowHost.mountedRingSettings() else {
         throw RingOwnedChecks.Failure.assertion("Active Scene did not create the production Ring/store")
@@ -174,6 +191,14 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
           try TPRuntimeWindowHost.mountedRingSettings() === store else {
         throw RingOwnedChecks.Failure.assertion("Repeated reconciliation replaced the exact owner/store")
     }
+    var mounted = [String]()
+    func checkHandles(_ state: String, editing: Bool) throws {
+        print("TWINPANE_PHASE handles-\(state)")
+        window.layoutIfNeeded()
+        try TPGesturePortChecks.checkMounted(in: window, editing: editing)
+        mounted.append(state)
+    }
+    try checkHandles("active", editing: false)
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
         TPRuntimeWindowHost.presentSettings(settings: store, launchOrientations: orientations) { error in
             if let error { continuation.resume(throwing: error) }
@@ -186,7 +211,7 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
         throw RingOwnedChecks.Failure.assertion("Settings did not join the production host hierarchy")
     }
     try await Task.sleep(nanoseconds: 150_000_000)
-    window.layoutIfNeeded()
+    try checkHandles("editing", editing: true)
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     var rendered = false
     let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
@@ -220,6 +245,7 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
           !stack.children.contains(where: { $0 is TPRuntimeSettingsPresentationController }) else {
         throw RingOwnedChecks.Failure.assertion("Actual close control did not detach only its own session")
     }
+    try checkHandles("restored", editing: false)
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
         TPRuntimeWindowHost.presentSettings(settings: store, launchOrientations: orientations) { error in
             if let error { continuation.resume(throwing: error) }
@@ -237,6 +263,7 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws {
         throw RingOwnedChecks.Failure.assertion("Exact Scene retirement left a visible host or settings session")
     }
     try TPRuntimeWindowHost.retireActiveScene(scene)
+    return mounted
 }
 
 // Only render local synthetic rows, never a live app directory or a device screen.
@@ -1131,4 +1158,23 @@ private func checkEntryOwnerControl(in window: UIWindow) async throws -> Int {
     guard checks == 17 else { throw RingOwnedChecks.Failure.assertion("Entry check count: \(checks)") }
     print("TWINPANE_ENTRY_OWNER_PASS checks=17 actualControl=true privateDirectory=false")
     return checks
+}
+
+@MainActor
+private func checkCardHandles(in window: UIWindow) async throws -> Int {
+    guard let parent = window.rootViewController, !window.isHidden else {
+        throw RingOwnedChecks.Failure.assertion("missing visible card fixture host")
+    }
+    let stack = TPWindowStackController()
+    parent.addChild(stack)
+    stack.view.frame = parent.view.bounds
+    parent.view.addSubview(stack.view)
+    stack.didMove(toParent: parent)
+    defer {
+        stack.willMove(toParent: nil)
+        stack.view.removeFromSuperview()
+        stack.removeFromParent()
+    }
+    stack.view.layoutIfNeeded()
+    return try await TPCardHandleUIKitChecks.run(in: stack)
 }

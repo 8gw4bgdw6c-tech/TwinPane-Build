@@ -145,6 +145,11 @@ expected_changed = set(PATHS.values()) | {
     "source/TPRingSelectionOwner.swift", "source/TPRingWindowItem.swift", "source/TPRuntimeFirstLaunch.swift",
     "source/TPSystemRingInput.swift", "source/TwinPaneOwnedRingIcons.swift", "source/TwinPaneOwnedRingView.swift",
     "source/TwinPaneRingState.swift", "source/TwinPaneRingWindowIcons.swift"}
+expected_changed |= {
+    "source/TPGeometry.c", "source/TPGeometry.h", "source/TPNativeCanvasView.swift",
+    "source/TPRuntimeLaunchConfiguration.swift", "source/TPRuntimeRingController.swift",
+    "source/TPRuntimeRingRootView.swift", "source/TPGestureContract.swift",
+    "source/TPCardViewController.swift", "source/TPWindowStackController.swift"}
 assert set(changed) == expected_changed, ("unexpected production change", changed)
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())
