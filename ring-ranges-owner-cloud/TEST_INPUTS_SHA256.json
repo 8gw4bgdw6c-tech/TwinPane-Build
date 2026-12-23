@@ -13,6 +13,6 @@
   "tests/TPRingShortcutChecks.swift": "21aefd6dbc4250c266efab0226c6669a96bfb68b5d0a0dba4f6daf8e62ecd0a0",
   "tests/TPGesturePortChecks.swift": "9bd1e8df13a261cb0faee12210745d29f484044d7206c154c19df477d6ecee57",
   "tests/TPCardHandleUIKitChecks.swift": "8c3760715f3bbd6cafbf4156222672a8fc561bd1e09c9c9435062f11b7f8b7b7",
-  "tests/TPCardCornerChecks.swift": "157a2e987560ab0ff1e3588b1c81e5b7363fa71fcc2aa9885e45d82fd640b739",
+  "tests/TPCardCornerChecks.swift": "f8c22abf5f0b76df05ab82ba86c5c4be11583de96a3a2bdf5a0066bd605625fd",
   "tests/TPMiniPortChecks.swift": "16861e7c8a68147c06aae30a7e390d2eb17d964c769cfc15ed22150849fa5f61"
 }

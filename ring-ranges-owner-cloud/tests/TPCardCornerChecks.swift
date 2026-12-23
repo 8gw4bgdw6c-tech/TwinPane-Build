@@ -89,8 +89,10 @@ import UIKit
                 count += 1
             }
             let b = canvas.bounds
-            for x in [CGFloat(1), b.width - 1] {
-                for y in [CGFloat(1), b.height - 1] { try pixel(x, y, red: radius == 0) }
+            // Stay past the antialiased outer pixel in the 1× hierarchy snapshot.
+            let inset: CGFloat = 2
+            for x in [inset, b.width - inset] {
+                for y in [inset, b.height - inset] { try pixel(x, y, red: radius == 0) }
             }
             try pixel(b.midX, b.midY, red: true)
             try pixel(b.midX, 2, red: true)
