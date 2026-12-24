@@ -118,7 +118,7 @@ try:
             'corner-zero-first.png','corner-zero-repeat.png','corner-zero-fresh.png']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==591 and r['mainThread'] and r['simulator'],r
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==601 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
@@ -165,7 +165,7 @@ try:
                 'second-window-independent native-post-gate-hosting native-post-gate-inactive native-post-gate-invalid native-post-gate-client-changed native-post-gate-presenter-changed native-gate-rejected native-gate-admitted-dispatch native-local-callback request-equal-distinct request-before-submit request-other-destination request-first-only request-after-reply request-independent-same-action request-after-remount request-retired-reply request-reentrant-resolver request-initial-rejection request-no-retarget-after-error request-facade-without-host request-facade-duplicate request-no-strong-retention').split()
     assert endpoints==expected and len(endpoints)==48,endpoints
     assert lines.count('TWINPANE_OWNED_DESTINATION_PASS checks=48 simulatedScene=true')==1
-    for marker in ['RING_OWNED_SWIFT_CHECKS_PASS count=591 realSwift=true canvasHitTests=true hooks=false',
+    for marker in ['RING_OWNED_SWIFT_CHECKS_PASS count=601 realSwift=true canvasHitTests=true hooks=false',
                    'TWINPANE_CARRIER_PASS checks=112 centers=90', 'TWINPANE_RATIO_TIDY_PASS checks=14',
                    'TWINPANE_CARRIER_IMAGE name=circle rings=2 items=5',
                    'TWINPANE_CARRIER_IMAGE name=half rings=2 items=5',

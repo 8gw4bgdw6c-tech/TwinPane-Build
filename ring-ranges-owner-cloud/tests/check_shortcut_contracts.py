@@ -149,7 +149,8 @@ expected_changed |= {
     "source/TPGeometry.c", "source/TPGeometry.h", "source/TPNativeCanvasView.swift",
     "source/TPRuntimeLaunchConfiguration.swift", "source/TPRuntimeRingController.swift",
     "source/TPRuntimeRingRootView.swift", "source/TPGestureContract.swift",
-    "source/TPCardViewController.swift", "source/TPWindowStackController.swift"}
+    "source/TPCardViewController.swift", "source/TPWindowStackController.swift",
+    "ui/Tests/RingOwnedChecks.swift"}
 assert set(changed) == expected_changed, ("unexpected production change", changed)
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())
