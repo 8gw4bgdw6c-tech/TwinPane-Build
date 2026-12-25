@@ -25,7 +25,7 @@
     "source/TPAspectRatio.swift": "7425f6a7a38f357fe620af0bc24f8eb364efe02bfa53a6d768c2f90104d2f969",
     "source/TPCardContent.swift": "581d7e3f67760d05c2b38bd85a9bad0cb4238ebac269bd823906720afbdf5951",
     "source/TPCardHitRegion.swift": "6873ab422add30127b5a6233da68114db7f746225a80c723dd7f668c1d9891e7",
-    "source/TPCardRenderer.swift": "63e9f29a1f80320eb193070babd1294be3f1dc0712edf5aeef67bf1408c4bf65",
+    "source/TPCardRenderer.swift": "cc6544c7d4e5b2059f21e2629fa137464abe3b442eb1d82a096c32da8d103d27",
     "source/TPCardRootView.swift": "30dd20022c2bcac4ed0f128a6b2af95ab719962c4621fce36cc129e17c8782ec",
     "source/TPCardViewController.swift": "25bceb2d6d6987e6c97ab87aefc65aff3414a467eb28847261b05a567b9bff43",
     "source/TPCloseProjection.swift": "dd7ea9ef52dd35dd2399c85a1901f7c92c42e8c51b681d2583156c0b6b7428dd",
@@ -101,5 +101,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "782c73f2181991f7694b3e4b49185daa48ceb96ac50db3e64aa6b36013d1de58"
+  "stage_seal_sha256": "ef1fedae43a27cab440cf22ecc19423ad4eed6f9afc508de8a61417b4ff2b236"
 }
