@@ -17,6 +17,8 @@ PATHS = {
     "entry": "source/TPRuntimeSettingsEntry.swift",
 }
 SOURCES = {key: (STAGE / value).read_text() for key, value in PATHS.items()}
+NATIVE_HOOK = (STAGE / "native/TPRuntimeWindowHook.mm").read_text()
+WINDOW_HOST = (STAGE / "source/TPRuntimeWindowHost.swift").read_text()
 
 
 def contracts(src):
@@ -73,6 +75,18 @@ def contracts(src):
 
 
 assert not contracts(SOURCES), contracts(SOURCES)
+assert 'SBFluidSwitcherScreenEdgePanGestureRecognizer' in NATIVE_HOOK
+assert 'observeOriginalPullAdmission' in NATIVE_HOOK and 'previousTongueAdmit' in NATIVE_HOOK
+assert 'touch.phase == UITouchPhaseBegan && allowed' in NATIVE_HOOK
+assert 'observeScreenEdgePan<Down>' in NATIVE_HOOK and 'observeScreenEdgePan<Move>' in NATIVE_HOOK
+assert 'observeScreenEdgePan<Up>' in NATIVE_HOOK and 'observeScreenEdgeReset' in NATIVE_HOOK
+assert 'static bool emitPanOnce' in NATIVE_HOOK and 'lastTouchTimestamp == timestamp' in NATIVE_HOOK
+assert 'E == Admit && [recognizer isKindOfClass:UIPanGestureRecognizer.class]' in NATIVE_HOOK
+assert 'emitPanOnce(Admit, (UIPanGestureRecognizer *)recognizer, touch)' in NATIVE_HOOK
+assert 'const BOOL allowed = ((Original)previousTongueAdmit)(target, selector, recognizer, touch)' in NATIVE_HOOK
+assert 'return allowed;' in NATIVE_HOOK
+assert 'input.handleRects.contains(where: { $0.contains(point) }) { return false }' in WINDOW_HOST
+print('RING_SCREEN_EDGE_SOURCE_CONTRACT_PASS originalRecognizer=true tongueAdmission=true callbacks=true sideLauncherPriority=true')
 mutations = [
     ("preferences", "var shortcutApplicationIDs: [String] = []", "var shortcutApplicationIDs: [String] = [\"forced\"]", "default-empty"),
     ("preferences", "try values.decode([String].self, forKey: .shortcutApplicationIDs)", "try values.decodeIfPresent([String].self, forKey: .shortcutApplicationIDs) ?? []", "strict-decode"),
@@ -143,7 +157,7 @@ expected_changed = set(PATHS.values()) | {
     "ui/TPSettingsCatalog.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
     "source/TPCardRenderer.swift", "source/TPWindowModel.swift", "source/TPEdgeActivationRegions.swift",
     "source/TPRingSelectionOwner.swift", "source/TPRingWindowItem.swift", "source/TPRuntimeFirstLaunch.swift",
-    "source/TPSystemRingInput.swift", "source/TwinPaneOwnedRingIcons.swift", "source/TwinPaneOwnedRingView.swift",
+    "source/TPSystemRingInput.swift", "native/TPRuntimeWindowHook.mm", "source/TwinPaneOwnedRingIcons.swift", "source/TwinPaneOwnedRingView.swift",
     "source/TwinPaneRingState.swift", "source/TwinPaneRingWindowIcons.swift"}
 expected_changed |= {
     "source/TPGeometry.c", "source/TPGeometry.h", "source/TPNativeCanvasView.swift",

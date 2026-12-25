@@ -275,26 +275,33 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
     // A small synthetic content region on a production card root, below settings.
     let card = TPCardRootView(frame: stack.view.bounds, acceptsInput: { true })
     let point = card.convert(stripPoint, from: window)
+    let interiorPoint = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+    let interior = card.convert(interiorPoint, from: window)
+    let emptyPoint = CGPoint(x: window.bounds.midX, y: 18)
+    var fixturePath = Path(CGRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32))
+    fixturePath.addPath(Path(CGRect(x: interior.x - 16, y: interior.y - 16, width: 32, height: 32)))
     let region = TPCardHitRegion.RegionView(frame: card.bounds)
     region.isUserInteractionEnabled = false
     region.enabled = true
-    region.contentPath = Path(CGRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32)).cgPath
+    region.contentPath = fixturePath.cgPath
     card.addSubview(region)
     card.hitRegion = region
     stack.view.addSubview(card)
-    let cardPoint = card.convert(point, to: window)
-    func uncovered() -> Bool {
-        window.hitTest(center, with: nil) == nil && window.hitTest(cardPoint, with: nil) === card &&
+    func transparentAndCardHits() -> Bool {
+        window.hitTest(emptyPoint, with: nil) == nil && window.hitTest(interiorPoint, with: nil) === card &&
             window.hitTest(oldButton, with: nil) == nil
+    }
+    func launcherBeatsOverlappingCard() -> Bool {
+        !store.isModifyingRing && transparentAndCardHits() && window.hitTest(stripPoint, with: nil) === handles
     }
     var closeReads = [Bool]()
     let observation = store.$isModifyingRing.dropFirst().sink { editing in
         guard !editing else { return }
-        closeReads.append(presenter.view.window === window && !presenter.view.isUserInteractionEnabled && uncovered())
+        closeReads.append(presenter.view.window === window && !presenter.view.isUserInteractionEnabled && transparentAndCardHits())
     }
     close.sendActions(for: .touchUpInside)
     observation.cancel()
-    guard closeReads == [true], uncovered() else {
+    guard closeReads == [true], launcherBeatsOverlappingCard() else {
         throw RingOwnedChecks.Failure.assertion("Editor hid the overlapping card or claimed the background during synchronous close: \(closeReads)")
     }
     card.removeFromSuperview()
@@ -317,7 +324,7 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
     }
     window.layoutIfNeeded()
     guard hitsEditor(reopened) else { throw RingOwnedChecks.Failure.assertion("New editor did not own center") }
-    print("TWINPANE_SETTINGS_HIT_PASS idle=true editing=true inactiveAttached=true reentrant=true cardFixture=true cardBeatsEdge=true oldButtonPasses=true reopened=true systemTouch=false")
+    print("TWINPANE_SETTINGS_HIT_PASS idle=true editing=true inactiveAttached=true reentrant=true cardFixture=true launcherBeatsCard=true oldButtonPasses=true reopened=true systemTouch=false")
     print("TWINPANE_SETTINGS_CYCLE_PASS actualControl=true shortcuts=2 reopen=true privateDirectory=false privateLaunch=false")
     guard TPActiveSceneRetireForSimulator(scene), window.isHidden, window.windowScene == nil,
           !store.isModifyingRing else {

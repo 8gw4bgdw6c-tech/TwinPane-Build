@@ -168,7 +168,7 @@ try:
     for marker in ['RING_OWNED_SWIFT_CHECKS_PASS count=803 realSwift=true canvasHitTests=true hooks=false',
                    'TWINPANE_CORNER_ARBITRATION_PASS checks=185 systemTouch=false restart=false',
                    'TWINPANE_CARD_RELEASE_PASS checks=17 systemTouch=false',
-                   'TWINPANE_SETTINGS_HIT_PASS idle=true editing=true inactiveAttached=true reentrant=true cardFixture=true cardBeatsEdge=true oldButtonPasses=true reopened=true systemTouch=false',
+                   'TWINPANE_SETTINGS_HIT_PASS idle=true editing=true inactiveAttached=true reentrant=true cardFixture=true launcherBeatsCard=true oldButtonPasses=true reopened=true systemTouch=false',
                    'TWINPANE_CARRIER_PASS checks=112 centers=90', 'TWINPANE_RATIO_TIDY_PASS checks=14',
                    'TWINPANE_CARRIER_IMAGE name=circle rings=2 items=5',
                    'TWINPANE_CARRIER_IMAGE name=half rings=2 items=5',
