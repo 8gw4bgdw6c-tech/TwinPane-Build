@@ -17,7 +17,7 @@
     "native/TPRuntimeSceneCapture.mm": "73d4546fa60b5b36c20482cd5b274a73e181b42c0ce70e122af5c2c3e52c0388",
     "native/TPRuntimeSettingsDiagnostics.h": "3d3fdf72dfdc503409a4e4ba7becfe120cff62178fe5347108d74dde6bb14f05",
     "native/TPRuntimeSettingsEntry.mm": "c0810f2f18affe61256425f95d1f7eaa4fa3452bcb6130b57f25284ca6f26027",
-    "native/TPRuntimeWindowHook.mm": "a39b7cb5fb2b51b05b7aabb2a4e97d3043ced19f1e9f5d64a15535473cf68fe4",
+    "native/TPRuntimeWindowHook.mm": "c500770f7562d0b0e0cd239dc97cace7e98df108296ebd9624ec0d3f0dfb7b82",
     "native/TPSceneHost.h": "d619626cc7852b89af83750f5f37f149b470fe240d2acaf68f32edf59e13ce66",
     "native/TPSceneHost.mm": "e5eef920804ace87e74854290a14cb8fd03c253471215fb4ee347640942d51b9",
     "preferences/TPPreferencesController.m": "4e0475db5d51f166f59c00fdee815ebaff2680e9a916acd214d9606edfbd9193",
@@ -50,7 +50,7 @@
     "source/TPRuntimeRingRootView.swift": "edef62d7f651766b1a458db6da6d0a9424268b4c447a32eb80bb78842d87dd3d",
     "source/TPRuntimeSettingsEntry.swift": "2feede135ecbebed3f86ab88ad039f962fe9baa9df886837a9a64336eb448973",
     "source/TPRuntimeSettingsPresentationController.swift": "4dafa38238743825574f0920d90e672459dd162c89fffd0dd1426aa71e692163",
-    "source/TPRuntimeWindowHost.swift": "e47b9b14dfbd81a8c369d1bce260bc1ed935743b8889b9d75e999998f04e8dd2",
+    "source/TPRuntimeWindowHost.swift": "e22e76e96d4685ee23dbae84e7391596b7e5a725b1cbea0c1a263a762b020e67",
     "source/TPSceneBindingCompileChecks.swift": "f8d4da101db5c829d6a44c6e6bc65087d4410baad692d656a423c0ddc3279b9d",
     "source/TPSceneGeometry.swift": "19601b938dc78ac6cdd89bedbea3b20c175f614e968856fb1f0ca7a429c55173",
     "source/TPSystemRingInput.swift": "ef71c61fba7fb1c908208fef7eeb86ce8553603dfd1687dbdf6c5601957ebea3",
@@ -101,5 +101,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "ef1fedae43a27cab440cf22ecc19423ad4eed6f9afc508de8a61417b4ff2b236"
+  "stage_seal_sha256": "2856a2dae798c5fb0178705fd398eec7000ea522292385740d1bcec48b868d70"
 }
