@@ -1,6 +1,7 @@
 import UIKit
 import SwiftUI
 import Foundation
+import Combine
 import Darwin
 
 @main
@@ -199,6 +200,15 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
         mounted.append(state)
     }
     try checkHandles("active", editing: false)
+    let center = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+    guard let entry = stack.view.subviews.compactMap({ $0 as? TPRuntimeEntryHandle }).first,
+          window.hitTest(center, with: nil) == nil else {
+        throw RingOwnedChecks.Failure.assertion("Idle overlay claimed the center or lost its entry")
+    }
+    func hitsEditor(_ editor: TPRuntimeSettingsPresentationController) -> Bool {
+        guard let target = window.hitTest(center, with: nil) else { return false }
+        return target === editor.view || target.isDescendant(of: editor.view)
+    }
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
         TPRuntimeWindowHost.presentSettings(settings: store, launchOrientations: orientations) { error in
             if let error { continuation.resume(throwing: error) }
@@ -239,7 +249,47 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
     }) else {
         throw RingOwnedChecks.Failure.assertion("Production settings close control missing")
     }
+    // Probe the real host window, not only the edge recognizer. Leave the full-screen
+    // view attached and interactive while its editor is inactive (stale-view case).
+    let closePoint = close.convert(CGPoint(x: close.bounds.midX, y: close.bounds.midY), to: window)
+    guard hitsEditor(presenter), window.hitTest(closePoint, with: nil) === close else {
+        throw RingOwnedChecks.Failure.assertion("Active editor or its close button was blocked")
+    }
+    store.isModifyingRing = false
+    guard presenter.view.window === window, presenter.view.isUserInteractionEnabled,
+          stack.view.hitTest(window.convert(center, to: stack.view), with: nil) != nil,
+          window.hitTest(center, with: nil) == nil else {
+        throw RingOwnedChecks.Failure.assertion("Inactive attached editor did not pass through the window")
+    }
+    store.isModifyingRing = true
+    guard hitsEditor(presenter) else { throw RingOwnedChecks.Failure.assertion("Restored editor is unreachable") }
+    // A small synthetic content region on a production card root, below settings.
+    let card = TPCardRootView(frame: stack.view.bounds, acceptsInput: { true })
+    let point = CGPoint(x: card.bounds.width / 3, y: card.bounds.midY)
+    let region = TPCardHitRegion.RegionView(frame: card.bounds)
+    region.isUserInteractionEnabled = false
+    region.enabled = true
+    region.contentPath = Path(CGRect(x: point.x - 16, y: point.y - 16, width: 32, height: 32)).cgPath
+    card.addSubview(region)
+    card.hitRegion = region
+    stack.view.addSubview(card)
+    let cardPoint = card.convert(point, to: window)
+    let entryPoint = entry.convert(CGPoint(x: entry.bounds.midX, y: entry.bounds.midY), to: window)
+    func uncovered() -> Bool {
+        window.hitTest(center, with: nil) == nil && window.hitTest(cardPoint, with: nil) === card &&
+            window.hitTest(entryPoint, with: nil) === entry
+    }
+    var closeReads = [Bool]()
+    let observation = store.$isModifyingRing.dropFirst().sink { editing in
+        guard !editing else { return }
+        closeReads.append(presenter.view.window === window && !presenter.view.isUserInteractionEnabled && uncovered())
+    }
     close.sendActions(for: .touchUpInside)
+    observation.cancel()
+    guard closeReads == [true], uncovered() else {
+        throw RingOwnedChecks.Failure.assertion("Editor hid a card, entry or background during synchronous close: \(closeReads)")
+    }
+    card.removeFromSuperview()
     guard !store.isModifyingRing, presenter.parent == nil,
           try TPRuntimeWindowHost.currentOwner() === owner,
           !stack.children.contains(where: { $0 is TPRuntimeSettingsPresentationController }) else {
@@ -257,6 +307,9 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
           reopened !== presenter, try TPRuntimeWindowHost.currentOwner() === owner else {
         throw RingOwnedChecks.Failure.assertion("Settings reopen lost shortcuts or replaced the exact owner")
     }
+    window.layoutIfNeeded()
+    guard hitsEditor(reopened) else { throw RingOwnedChecks.Failure.assertion("New editor did not own center") }
+    print("TWINPANE_SETTINGS_HIT_PASS idle=true editing=true inactiveAttached=true reentrant=true cardFixture=true entry=true reopened=true systemTouch=false")
     print("TWINPANE_SETTINGS_CYCLE_PASS actualControl=true shortcuts=2 reopen=true privateDirectory=false privateLaunch=false")
     guard TPActiveSceneRetireForSimulator(scene), window.isHidden, window.windowScene == nil,
           !store.isModifyingRing else {
