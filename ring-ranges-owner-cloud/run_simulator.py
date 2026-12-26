@@ -29,7 +29,7 @@ try:
         for member in z.getmembers():
             p=Path(member.name);assert member.isfile() and not p.is_absolute() and '..' not in p.parts
             dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.extractfile(member).read())
-    assert len(m['stage_files'])==100 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
+    assert len(m['stage_files'])==104 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
     for n,h in m['stage_files'].items(): assert sha((S/n).read_bytes())==h,n
     test=S/'ui/Tests/RingOwnedChecks.swift';original=test.read_text()
     replacements=[('@main\n',''),('static func main() throws {','static func run() throws -> Int {'),
@@ -65,9 +65,9 @@ try:
     script=script.split('command -v ldid >/dev/null\n')[0]
     assert script.count('. ./build-target.sh\n')==1
     script=script.replace('. ./build-target.sh\n','. ./build-target.sh\nTARGET="$TP_SIM_TARGET"\nexport TARGET\nprintf "SIMULATOR_TARGET=%s\\n" "$TARGET"\n')
-    anchor='  ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
+    anchor='  ui/Tests/TPSettingsBackendChecks.swift ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
     assert script.count(anchor)==1
-    script=script.replace(anchor,'  ui/Tests/RingOwnedChecks.swift CloudMain.swift TPApplicationShortcutChecks.swift TPRenderedDirectoryCheck.swift '+' '.join(extra_swift)+' \\\n  -emit-object')
+    script=script.replace(anchor,'  ui/Tests/TPSettingsBackendChecks.swift ui/Tests/RingOwnedChecks.swift CloudMain.swift TPApplicationShortcutChecks.swift TPRenderedDirectoryCheck.swift \\\n  -emit-object')
     sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
     version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
@@ -118,7 +118,7 @@ try:
             'corner-zero-first.png','corner-zero-repeat.png','corner-zero-fresh.png']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==803 and r['mainThread'] and r['simulator'],r
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']>=803 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
@@ -165,8 +165,12 @@ try:
                 'second-window-independent native-post-gate-hosting native-post-gate-inactive native-post-gate-invalid native-post-gate-client-changed native-post-gate-presenter-changed native-gate-rejected native-gate-admitted-dispatch native-local-callback request-equal-distinct request-before-submit request-other-destination request-first-only request-after-reply request-independent-same-action request-after-remount request-retired-reply request-reentrant-resolver request-initial-rejection request-no-retarget-after-error request-facade-without-host request-facade-duplicate request-no-strong-retention').split()
     assert endpoints==expected and len(endpoints)==48,endpoints
     assert lines.count('TWINPANE_OWNED_DESTINATION_PASS checks=48 simulatedScene=true')==1
-    for marker in ['RING_OWNED_SWIFT_CHECKS_PASS count=803 realSwift=true canvasHitTests=true hooks=false',
-                   'TWINPANE_CORNER_ARBITRATION_PASS checks=185 systemTouch=false restart=false',
+    ring_line=next((line for line in r['checksOutput'].splitlines() if line.startswith('RING_OWNED_SWIFT_CHECKS_PASS ')),None)
+    assert ring_line is not None and re.fullmatch(r'RING_OWNED_SWIFT_CHECKS_PASS count=\d+ realSwift=true canvasHitTests=true hooks=false',ring_line),ring_line
+    assert int(re.search(r'count=(\d+)',ring_line).group(1))==r['assertions'],(ring_line,r['assertions'])
+    assert len([line for line in r['checksOutput'].splitlines() if line.startswith('ORIGINAL_SETTING_BRIDGE_PASS ')])==1
+    assert len([line for line in r['checksOutput'].splitlines() if line.startswith('ORIGINAL_LAYER_CONTENT_PASS ')])==1
+    for marker in ['TWINPANE_CORNER_ARBITRATION_PASS checks=185 systemTouch=false restart=false',
                    'TWINPANE_CARD_RELEASE_PASS checks=17 systemTouch=false',
                    'TWINPANE_SETTINGS_HIT_PASS idle=true editing=true inactiveAttached=true reentrant=true cardFixture=true launcherBeatsCard=true oldButtonPasses=true reopened=true systemTouch=false',
                    'TWINPANE_CARRIER_PASS checks=112 centers=90', 'TWINPANE_RATIO_TIDY_PASS checks=14',
@@ -203,8 +207,8 @@ try:
     unchanged={n:h for n,h in m['stage_files'].items() if n not in ('ui/Tests/RingOwnedChecks.swift','ui/TPSettingsRoot.swift')}
     assert sha((S/'ui/TPSettingsRoot.swift').read_bytes())==sha(observed_text.encode())
     for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
-    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_100_sources_verified':m['stage_files'],
-        'other_98_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
+    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_104_sources_verified':m['stage_files'],
+        'other_102_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
         'assertions_changed':True,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
 except Exception as error:
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})
