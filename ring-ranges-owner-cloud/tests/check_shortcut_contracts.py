@@ -19,6 +19,10 @@ PATHS = {
 SOURCES = {key: (STAGE / value).read_text() for key, value in PATHS.items()}
 NATIVE_HOOK = (STAGE / "native/TPRuntimeWindowHook.mm").read_text()
 WINDOW_HOST = (STAGE / "source/TPRuntimeWindowHost.swift").read_text()
+SCENE_HOST = (STAGE / "native/TPSceneHost.mm").read_text()
+CARD_RENDERER = (STAGE / "source/TPCardRenderer.swift").read_text()
+STATE_LINK_SCRIPT = (STAGE / "compile-state-link-only.sh").read_text()
+RUN_STATE_SCRIPT = (STAGE / "run-state-tests.sh").read_text()
 
 
 def contracts(src):
@@ -45,13 +49,14 @@ def contracts(src):
     require("ordered-removal", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }" in branch)
     require("ratio-isolation", "tidyRatios = false" in branch and "if tidyRatios && next.tidyCustom" in s)
     require("edge-ratio-isolation", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }" in s)
-    noop = s.find("guard next != preferences || page != snapshot.page || filter != snapshot.filter else")
+    noop = s.find("guard next != preferences || originalWrite != nil || page != snapshot.page || filter != snapshot.filter else")
     candidate = s.find("let candidate = try Self.makeSnapshot")
     write = s.find("try JSONEncoder().encode(next).write(to: url, options: .atomic)")
     commit = s.find("state = State(preferences: next, snapshot: candidate)")
     require("transaction-order", 0 <= noop < candidate < write < commit)
+    require("suite-write-not-short-circuited", "guard next != preferences || originalWrite != nil || page != snapshot.page || filter != snapshot.filter else" in s)
     require("immutable-seed", "private let callerHeaderIDs: [String]" in s and
-            s.count("headerApplicationIDs: callerHeaderIDs, persistent:") == 2 and
+            s.count("headerApplicationIDs: callerHeaderIDs,") == 2 and
             "headerApplicationIDs: snapshot.headerApplicationIDs" not in s)
     require("caller-seed-validation", "guard Set(headerApplicationIDs).count == headerApplicationIDs.count" in s and
             "headerApplicationIDs.allSatisfy({ initialApplicationIDs.contains($0) })" in s)
@@ -86,7 +91,28 @@ assert 'emitPanOnce(Admit, (UIPanGestureRecognizer *)recognizer, touch)' in NATI
 assert 'const BOOL allowed = ((Original)previousTongueAdmit)(target, selector, recognizer, touch)' in NATIVE_HOOK
 assert 'return allowed;' in NATIVE_HOOK
 assert 'input.handleRects.contains(where: { $0.contains(point) }) { return false }' in WINDOW_HOST
-print('RING_SCREEN_EDGE_SOURCE_CONTRACT_PASS originalRecognizer=true tongueAdmission=true callbacks=true sideLauncherPriority=true')
+# Original ordinary content: exact Scene clientSettings.layers -> contextID
+# filter -> _UIContextLayerHostView(same layer pointer) -> same host UIView array.
+assert 'clientSettings' in SCENE_HOST and 'layers' in SCENE_HOST
+assert 'Class layerHostClass = NSClassFromString(@"_UIContextLayerHostView")' in SCENE_HOST
+assert 'isKeyboardLayer' in SCENE_HOST
+assert 'if ([(id<TPOriginalSceneLayerAPI>)layer isKeyboardLayer]) continue;' in SCENE_HOST
+assert 'contextID == 0' in SCENE_HOST
+assert all(name in STATE_LINK_SCRIPT for name in ('TPCardContentChecks.swift', 'TPPresentationCaptureChecks.swift', 'TPHomeTapChecks.swift', 'TPHapticChecks.swift', 'TPMiniChecks.swift', 'TPEdgeLongPressChecks.swift', 'TPSceneTrimChecks.swift', 'TPSettingsBackendChecks.swift', 'RingOwnedChecks.swift'))
+assert all(name in RUN_STATE_SCRIPT for name in ('TPCardContentChecks.swift', 'TPPresentationCaptureChecks.swift', 'TPHomeTapChecks.swift', 'TPHapticChecks.swift', 'TPMiniChecks.swift', 'TPEdgeLongPressChecks.swift', 'TPSceneTrimChecks.swift', 'TPSettingsBackendChecks.swift', 'RingOwnedChecks.swift'))
+assert 'TWINPANE_STATE_COMPILE_LINK_ONLY_COMPLETE' in STATE_LINK_SCRIPT
+assert './build/state-tests/RingOwnedChecks' not in STATE_LINK_SCRIPT
+assert 'env -u DYLD_' not in STATE_LINK_SCRIPT
+
+assert 'if (index == 0)' in SCENE_HOST and 'BOOL resize = YES;' in SCENE_HOST
+assert 'index++' in SCENE_HOST
+assert 'sameLayers' in SCENE_HOST and 'sourceLayers[i] != _originalSourceLayers[i]' in SCENE_HOST
+assert 'sampleOriginalLayersForScene:scene error:' in SCENE_HOST
+assert 'originalContentViewsHandler' in SCENE_HOST
+assert 'for (UIView *layerView in _originalContentViews) [layerView removeFromSuperview]' in SCENE_HOST
+assert '.background(Color.black' not in CARD_RENDERER
+assert '.background(Color.clear.allowsHitTesting(false))' in CARD_RENDERER
+print('ORIGINAL_LAYER_CONTENT_SOURCE_CONTRACT_PASS exactScene=true layerContextFilter=true originalUIView=true updates=true teardown=true blackFallback=false')
 mutations = [
     ("preferences", "var shortcutApplicationIDs: [String] = []", "var shortcutApplicationIDs: [String] = [\"forced\"]", "default-empty"),
     ("preferences", "try values.decode([String].self, forKey: .shortcutApplicationIDs)", "try values.decodeIfPresent([String].self, forKey: .shortcutApplicationIDs) ?? []", "strict-decode"),
@@ -98,9 +124,9 @@ mutations = [
     ("store", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }", "", "ordered-removal"),
     ("store", "tidyRatios = false\n        case .setApplicationEnabled", "tidyRatios = true\n        case .setApplicationEnabled", "ratio-isolation"),
     ("store", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }", "", "edge-ratio-isolation"),
-    ("store", "guard next != preferences || page != snapshot.page || filter != snapshot.filter else", "guard true else", "transaction-order"),
+    ("store", "guard next != preferences || originalWrite != nil || page != snapshot.page || filter != snapshot.filter else", "guard true else", "suite-write-not-short-circuited"),
     ("store", "try JSONEncoder().encode(next).write(to: url, options: .atomic)", "", "transaction-order"),
-    ("store", "headerApplicationIDs: callerHeaderIDs, persistent:", "headerApplicationIDs: snapshot.headerApplicationIDs, persistent:", "immutable-seed"),
+    ("store", "headerApplicationIDs: callerHeaderIDs,", "headerApplicationIDs: snapshot.headerApplicationIDs,", "immutable-seed"),
     ("store", "(headerApplicationIDs + preferences.shortcutApplicationIDs).filter", "headerApplicationIDs.filter", "header-consumption"),
     ("store", "availableIDs.contains($0) && seen.insert($0).inserted", "seen.insert($0).inserted", "header-consumption"),
     ("store", "case .setApplicationEnabled, .openApplication:", "case .openApplication:", "old-refusals"),
@@ -152,7 +178,9 @@ for relative, expected in baseline.items():
     if actual != expected:
         changed.append(relative)
 expected_changed = set(PATHS.values()) | {
-    "native/TPActiveSceneSelection.h", "native/TPRuntimeActiveSceneBootstrap.mm", "native/TPRuntimeApplications.mm", "source/TPRuntimeWindowHost.swift",
+    "build-native.sh", "run-state-tests.sh",
+    "ui/TPSettingsComponents.swift", "native/TPSceneHost.h", "native/TPSceneHost.mm",
+    "native/TPActiveSceneSelection.h", "native/TPSceneHost.h", "native/TPSceneHost.mm", "native/TPRuntimeActiveSceneBootstrap.mm", "native/TPRuntimeApplications.mm", "source/TPRuntimeWindowHost.swift",
     "native/TPRuntimeSettingsEntry.mm", "preferences/TPPreferencesController.m", "source/TwinPane-Bridging-Header.h",
     "ui/TPSettingsCatalog.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
     "source/TPCardRenderer.swift", "source/TPWindowModel.swift", "source/TPEdgeActivationRegions.swift",
@@ -164,7 +192,7 @@ expected_changed |= {
     "source/TPRuntimeLaunchConfiguration.swift", "source/TPRuntimeRingController.swift",
     "source/TPRuntimeRingRootView.swift", "source/TPGestureContract.swift",
     "source/TPCardViewController.swift", "source/TPWindowStackController.swift",
-    "ui/Tests/RingOwnedChecks.swift"}
+    "source/TPCardContent.swift", "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPCardContentChecks.swift"}
 assert set(changed) == expected_changed, ("unexpected production change", changed)
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())
