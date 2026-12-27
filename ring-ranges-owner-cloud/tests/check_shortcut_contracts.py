@@ -21,6 +21,7 @@ NATIVE_HOOK = (STAGE / "native/TPRuntimeWindowHook.mm").read_text()
 WINDOW_HOST = (STAGE / "source/TPRuntimeWindowHost.swift").read_text()
 SCENE_HOST = (STAGE / "native/TPSceneHost.mm").read_text()
 CARD_RENDERER = (STAGE / "source/TPCardRenderer.swift").read_text()
+GESTURE_CONTRACT = (STAGE / "source/TPGestureContract.swift").read_text()
 CARD_CONTROLLER = (STAGE / "source/TPCardViewController.swift").read_text()
 STATE_LINK_SCRIPT = (STAGE / "compile-state-link-only.sh").read_text()
 RUN_STATE_SCRIPT = (STAGE / "run-state-tests.sh").read_text()
@@ -96,6 +97,10 @@ assert 'input.handleRects.contains(where: { $0.contains(point) }) { return false
 # filter -> _UIContextLayerHostView(same layer pointer) -> same host UIView array.
 assert 'clientSettings' in SCENE_HOST and 'layers' in SCENE_HOST
 assert 'if (!sceneClass || !TPHostIsKindOfClass(scene, sceneClass)) return YES;' in SCENE_HOST
+assert 'homeSwipe(location:drag.location,' in CARD_RENDERER
+assert 'predictedEnd:drag.predictedEndLocation' in CARD_RENDERER
+assert 'homeSwipe(from:' not in CARD_RENDERER + GESTURE_CONTRACT
+assert 'static func homeSwipe(location: CGPoint, predictedEnd: CGPoint)' in GESTURE_CONTRACT
 assert 'Class layerHostClass = NSClassFromString(@"_UIContextLayerHostView")' in SCENE_HOST
 assert 'isKeyboardLayer' in SCENE_HOST
 assert 'if ([(id<TPOriginalSceneLayerAPI>)layer isKeyboardLayer]) continue;' in SCENE_HOST
