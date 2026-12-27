@@ -90,7 +90,7 @@
     "ui/TPSettingsModels.swift": "56042c9a59fe51c42bc6dfbbb0fea913b2d7482fbed3187219fc8ef97fbcd555",
     "ui/TPSettingsOptionRow.swift": "383a3d6ac43a5187507f666d0546a0cdeafba65d12866cb57fc7dbe0454e5999",
     "ui/TPSettingsRoot.swift": "3b098d8cc4b64706d75433750c7304e29d6edd9f18f7d09b7743c90ef4c9a07a",
-    "ui/TPSettingsStore.swift": "fd74bf5459c884c18806fc598a5b41d522c9d549a134726428037200d6309726",
+    "ui/TPSettingsStore.swift": "4a8466695e8b52a3c8dadb6eb543db5079f26ef8440b3b4289cf9d85ef809946",
     "ui/Tests/RingOwnedChecks.swift": "4432aa5197c3ab89ca36f86624db0dfdeebc6c4a7006014eef9ed19340e4895f",
     "ui/Tests/TPCardContentChecks.swift": "551f5b153b43920b7dd1834733a0c68d5cfe48323287a811e4312cddc60ea0f7",
     "ui/Tests/TPEdgeLongPressChecks.swift": "b78d475437143b053ef47cbeff864251f52b87a72b8b7432c1dd264f92e0d8a2",
@@ -101,9 +101,9 @@
     "ui/Tests/TPPresentationCaptureChecks.swift": "8a60a2719aae919c612ad26f21b48b1ecedc804e7731cd01e8d934b5962d8180",
     "ui/Tests/TPRatioSubmissionChecks.swift": "6083ba5f39ff80a0e803f17d725376a8aee7e11b80030f5da124a568371f917a",
     "ui/Tests/TPSceneTrimChecks.swift": "f4fb465097a72a110cea965b485a85f820d37f54f466b6bf6daada3664f078ea",
-    "ui/Tests/TPSettingsBackendChecks.swift": "b382b5608024f709df2c87ef7c33bd35df600ad6f41fef5d954285e8d3072dfb",
+    "ui/Tests/TPSettingsBackendChecks.swift": "caa8bcbc52923557aab2e375e665ae04ab9e74010a738aa7486a93e70eea41a8",
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "c3c33058e8809bd5cd39299791293375a8b55cf0b118be5a288099851d4e93b8"
+  "stage_seal_sha256": "8c890ddfeb65151ba71565889cde7496a029d5f03d75fe447219a407813ef17f"
 }
