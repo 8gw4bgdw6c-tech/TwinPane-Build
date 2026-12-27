@@ -186,8 +186,8 @@ expected_changed = set(PATHS.values()) | {
     "ui/TPSettingsComponents.swift", "native/TPSceneHost.h", "native/TPSceneHost.mm",
     "native/TPActiveSceneSelection.h", "native/TPSceneHost.h", "native/TPSceneHost.mm", "native/TPRuntimeActiveSceneBootstrap.mm", "native/TPRuntimeApplications.mm", "source/TPRuntimeWindowHost.swift",
     "native/TPRuntimeSettingsEntry.mm", "preferences/TPPreferencesController.m", "source/TwinPane-Bridging-Header.h",
-    "ui/TPSettingsCatalog.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
-    "source/TPCardRenderer.swift", "source/TPWindowModel.swift", "source/TPEdgeActivationRegions.swift",
+    "ui/TPSettingsCatalog.swift", "ui/TPSettingsModels.swift", "ui/TPSettingsStore.swift", "ui/TPSettingsRoot.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
+    "source/TPCardRenderer.swift", "source/TPWindowConfiguration.swift", "source/TPWindowModel.swift", "source/TPEdgeActivationRegions.swift",
     "source/TPRingSelectionOwner.swift", "source/TPRingWindowItem.swift", "source/TPRuntimeFirstLaunch.swift",
     "source/TPSystemRingInput.swift", "native/TPRuntimeWindowHook.mm", "source/TwinPaneOwnedRingIcons.swift", "source/TwinPaneOwnedRingView.swift",
     "source/TwinPaneRingState.swift", "source/TwinPaneRingWindowIcons.swift"}
