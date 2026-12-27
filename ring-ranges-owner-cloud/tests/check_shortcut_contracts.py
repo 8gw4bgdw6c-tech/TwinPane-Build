@@ -21,6 +21,7 @@ NATIVE_HOOK = (STAGE / "native/TPRuntimeWindowHook.mm").read_text()
 WINDOW_HOST = (STAGE / "source/TPRuntimeWindowHost.swift").read_text()
 SCENE_HOST = (STAGE / "native/TPSceneHost.mm").read_text()
 CARD_RENDERER = (STAGE / "source/TPCardRenderer.swift").read_text()
+CARD_CONTROLLER = (STAGE / "source/TPCardViewController.swift").read_text()
 STATE_LINK_SCRIPT = (STAGE / "compile-state-link-only.sh").read_text()
 RUN_STATE_SCRIPT = (STAGE / "run-state-tests.sh").read_text()
 
@@ -110,6 +111,8 @@ assert 'index++' in SCENE_HOST
 assert 'sameLayers' in SCENE_HOST and 'sourceLayers[i] != _originalSourceLayers[i]' in SCENE_HOST
 assert 'sampleOriginalLayersForScene:scene error:' in SCENE_HOST
 assert 'originalContentViewsHandler' in SCENE_HOST
+assert 'sceneHost?.view === view || content.owns(view)' in CARD_CONTROLLER
+assert 'content.isMounted(in: root)' in CARD_CONTROLLER
 assert 'for (UIView *layerView in _originalContentViews) [layerView removeFromSuperview]' in SCENE_HOST
 assert '.background(Color.black' not in CARD_RENDERER
 assert '.background(Color.clear.allowsHitTesting(false))' in CARD_RENDERER

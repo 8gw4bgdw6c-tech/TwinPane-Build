@@ -30,7 +30,7 @@
     "source/TPCardHitRegion.swift": "6873ab422add30127b5a6233da68114db7f746225a80c723dd7f668c1d9891e7",
     "source/TPCardRenderer.swift": "3e54a65b5704384ea1642ad61dad38cd46af611b1fb3198310e957376c280616",
     "source/TPCardRootView.swift": "30dd20022c2bcac4ed0f128a6b2af95ab719962c4621fce36cc129e17c8782ec",
-    "source/TPCardViewController.swift": "36ed1b4c64c9e562c4b2924066b9001caf2f873576e778930819fe17870d0cf9",
+    "source/TPCardViewController.swift": "44057d9e12858d64630a166952b4365c0032ed847ed89d22dc4ae158c65d95e4",
     "source/TPCloseProjection.swift": "dd7ea9ef52dd35dd2399c85a1901f7c92c42e8c51b681d2583156c0b6b7428dd",
     "source/TPEdgeActivationRegions.swift": "f276bd90f44e9df04cce84a7b9b9484940800cabc098962a3f0c0a615f063906",
     "source/TPEdgeGestureShape.swift": "fcec39d8162ea88149475e246614f2a8c25b7523d59458cc9fc074f52431c626",
@@ -105,5 +105,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "74b5f78ea2fb4f5fb71b9b006a6a84428078cf3cdb9bc253b3fc15e94cecaa98"
+  "stage_seal_sha256": "09cf2ebb306bcae0c4f7a94509754fd2eef0e64f3bb2db8430451a888c484c96"
 }
