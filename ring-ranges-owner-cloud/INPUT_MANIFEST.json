@@ -101,9 +101,9 @@
     "ui/Tests/TPPresentationCaptureChecks.swift": "8a60a2719aae919c612ad26f21b48b1ecedc804e7731cd01e8d934b5962d8180",
     "ui/Tests/TPRatioSubmissionChecks.swift": "6083ba5f39ff80a0e803f17d725376a8aee7e11b80030f5da124a568371f917a",
     "ui/Tests/TPSceneTrimChecks.swift": "f4fb465097a72a110cea965b485a85f820d37f54f466b6bf6daada3664f078ea",
-    "ui/Tests/TPSettingsBackendChecks.swift": "ca44ddf122b6e838a7b351d7ef6a9786f31c82d494502fae4a4a26eb74076a2d",
+    "ui/Tests/TPSettingsBackendChecks.swift": "b382b5608024f709df2c87ef7c33bd35df600ad6f41fef5d954285e8d3072dfb",
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "a81ac31e86e8ff5cca9b7c0759c883e31f2a1355e1f4b9ee01a3b7784160242e"
+  "stage_seal_sha256": "ca4171cc3c08218050f52abe06d1bb92bd043dcc80f428da63f7a0e990b01aed"
 }
