@@ -84,7 +84,7 @@
     "source/TwinPaneRingTripleTap.swift": "8902fc68ac943d8397643dcad4039cb40e0ee016e787b5f7f9fd4bfb42cda794",
     "source/TwinPaneRingWindowIcons.swift": "8311f973f5de9a917c15a5be58c5b03d6500a0ffad55b011bdeeb76c84e201df",
     "ui/TPConnectedSettings.swift": "32c4b3f5608ea02ae27f9bcf1c7db5335a203f9a89a0c470c3fd11e6882f74ca",
-    "ui/TPSettingsCatalog.swift": "e4d00cce1e66ee557ccb54c0ecf685836233e913ccd5e551c313134712a3d7e8",
+    "ui/TPSettingsCatalog.swift": "c487d3660b21f30cb1de99f83ac0d9d30f2741765b0a780cf29942b911e1782c",
     "ui/TPSettingsComponents.swift": "0ea922667612f92e5e8fb40447446319d794e459a4e5a8d86912942fc61239da",
     "ui/TPSettingsDock.swift": "64fa750bdc2d3019c05cea41130fe7e68e13d50c1cdc16448ac91401f0bf0b6c",
     "ui/TPSettingsModels.swift": "56042c9a59fe51c42bc6dfbbb0fea913b2d7482fbed3187219fc8ef97fbcd555",
@@ -105,5 +105,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "ca4171cc3c08218050f52abe06d1bb92bd043dcc80f428da63f7a0e990b01aed"
+  "stage_seal_sha256": "c3c33058e8809bd5cd39299791293375a8b55cf0b118be5a288099851d4e93b8"
 }
