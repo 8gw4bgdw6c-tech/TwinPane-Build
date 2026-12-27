@@ -91,7 +91,7 @@
     "ui/TPSettingsOptionRow.swift": "8c22ef1801c2797c1307a99a91c88251011e72ec3da699bc1b222e4bbf53d549",
     "ui/TPSettingsRoot.swift": "3b098d8cc4b64706d75433750c7304e29d6edd9f18f7d09b7743c90ef4c9a07a",
     "ui/TPSettingsStore.swift": "1f62de8f5a8cff816ca17c447d63d7cedc85143874cc14decfb4936160215afb",
-    "ui/Tests/RingOwnedChecks.swift": "be0ba551af74ecf64bc206c1a57efdde078f524a41aae2cf2bc47d32ed974161",
+    "ui/Tests/RingOwnedChecks.swift": "2862eab02c035e69cd32999943961024b98b2921eb2ec438414b7211db09ae00",
     "ui/Tests/TPCardContentChecks.swift": "7c354392c07d28f2dbeb71489e14aaa6b1029d423e7eafad131afeac9832a911",
     "ui/Tests/TPEdgeLongPressChecks.swift": "b78d475437143b053ef47cbeff864251f52b87a72b8b7432c1dd264f92e0d8a2",
     "ui/Tests/TPHapticChecks.swift": "47ee58ef59acc678e1d5190bf4e7a759a7bf29eedf423ef422b8b69c1e7b9fa7",
@@ -105,5 +105,5 @@
     "ui/Tests/TPSettingsModelChecks.swift": "b71cddfdc5e620fb7cb29e3321f5894e2b992c975114c06cffffd9bd6a139efd",
     "ui/Tests/TPSettingsModelMain.swift": "752d5a83538cf61fd793a794f31507a35a2d8f7fc05d0895969bb504f4381b7b"
   },
-  "stage_seal_sha256": "9fb47dd8ae9ec55accab1e9c610a262691e070f011a43b46dc31a10934e42f92"
+  "stage_seal_sha256": "3ae24b4a6904362fe6f8b23a4b4b7db52f2842bf284050563d39ba9a0c337d9c"
 }
