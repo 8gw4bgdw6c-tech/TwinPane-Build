@@ -100,8 +100,8 @@ assert 'clientSettings' in SCENE_HOST and 'layers' in SCENE_HOST
 assert 'homeSwipe(location:drag.location,' in CARD_RENDERER
 assert 'predictedEnd:drag.predictedEndLocation' in CARD_RENDERER
 assert 'homeSwipe(from:' not in CARD_RENDERER + GESTURE_CONTRACT
-assert 'static func homeSwipe(location: CGPoint, predictedEnd: CGPoint)' in GESTURE_CONTRACT
-assert 'if (!sceneClass || !TPHostIsKindOfClass(scene, sceneClass)) return YES;' in SCENE_HOST
+assert 'static func acceptsLeftCornerResetTapCount(_ count: Int) -> Bool { count == 2 }' in GESTURE_CONTRACT
+assert 'acceptsLeftCornerResetTapCount(model.configuration.minimizeTapCount)' in CARD_RENDERER
 assert 'homeSwipe(location:drag.location,' in CARD_RENDERER
 assert 'predictedEnd:drag.predictedEndLocation' in CARD_RENDERER
 assert 'homeSwipe(from:' not in CARD_RENDERER + GESTURE_CONTRACT
