@@ -143,14 +143,14 @@ try:
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
     assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardHandleUIKitChecks TPCardCornerChecks TPMiniPortChecks'.split()],phases
-    assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==86 and r['cardGestureChecks']==466,r
+    assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==110 and r['cardGestureChecks']==466,r
     assert r['ringShortcutFixture'] is True
     assert r['mountedHandles']==['active','editing','restored']
     assert type(r['TPGesturePortChecks']) is int and r['TPGesturePortChecks']==81 and lines.count('TWINPANE_TPGesturePortChecks_PASS count=81')==1, 'TPGesturePortChecks'
     assert type(r['TPCardHandleUIKitChecks']) is int and r['TPCardHandleUIKitChecks']==2 and lines.count('TWINPANE_TPCardHandleUIKitChecks_PASS count=2')==1, 'TPCardHandleUIKitChecks'
     assert type(r['TPCardCornerChecks']) is int and r['TPCardCornerChecks']==18 and lines.count('TWINPANE_TPCardCornerChecks_PASS count=18')==1, 'TPCardCornerChecks'
     assert type(r['TPMiniPortChecks']) is int and r['TPMiniPortChecks']==61 and lines.count('TWINPANE_TPMiniPortChecks_PASS count=61')==1, 'TPMiniPortChecks'
-    for marker in ('TWINPANE_EDGE_RANGES_PASS count=86 systemTouch=false',
+    for marker in ('TWINPANE_EDGE_RANGES_PASS count=110 systemTouch=false',
                    'TWINPANE_RING_SHORTCUT_PASS catalog=fixture dispatch=fixture systemLaunch=false',
                    'TWINPANE_CARD_GESTURES_PASS count=466 realScene=false'):
         assert lines.count(marker)==1,marker
@@ -176,7 +176,7 @@ try:
                    'TWINPANE_CARRIER_PASS checks=112 centers=90', 'TWINPANE_RATIO_TIDY_PASS checks=14',
                    'TWINPANE_CARRIER_IMAGE name=circle rings=2 items=5',
                    'TWINPANE_CARRIER_IMAGE name=half rings=2 items=5',
-                   'TWINPANE_CARRIER_IMAGE name=quarter rings=2 items=5']:
+                   'TWINPANE_CARRIER_IMAGE name=quarter rings=3 items=5']:
         assert lines.count(marker)==1,(marker,lines)
     carrier_rows=re.findall(r'^TWINPANE_CARRIER_SETTING width=(\d+) height=(\d+) choices=3$',r['checksOutput'],re.M)
     assert [width for width,_ in carrier_rows]==['320','393']

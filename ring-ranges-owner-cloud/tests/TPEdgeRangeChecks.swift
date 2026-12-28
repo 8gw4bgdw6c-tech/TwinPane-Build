@@ -38,20 +38,47 @@ enum TPEdgeRangeChecks {
             }
             try check(owner.ownsLiveSequence(pan) == expected, "hit \(pan.point) direction \(direction)")
         }
-        // Same arithmetic as both GestureState preview and onEnded. Deliberately
-        // keep the starting value independent for each endpoint and clamp check.
+        // The inner grip owns movement. The body adjusts both dimensions,
+        // irrespective of which end was grabbed.
+        let canvas = CGSize(width: 400, height: 800)
         let drags: [(Double, Double, Double, Double)] = [
             (400, 80, 0.6, 0.5), (400, -900, 0.25, 0.5), (400, 900, 0.75, 0.5),
-            (204, -80, 0.45, 0.6), (596, 80, 0.55, 0.6),
-            (204, 900, 0.675, 0.15), (596, -900, 0.325, 0.15),
-            (204, -900, 0.375, 0.75), (596, 900, 0.625, 0.75)
+            (204, -80, 0.5, 0.6), (596, 80, 0.5, 0.4),
+            (204, 900, 0.5, 0.15), (596, -900, 0.5, 1),
+            (380, -80, 0.5, 0.6), (420, 900, 0.5, 0.15)
         ]
         for (start, delta, position, extent) in drags {
-            let result = TPEdgeRangeBar.adjusted(center: 0.5, length: 0.5, height: 800,
-                startY: start, translationY: delta)
-            try check(abs(result.center - position) < 1e-12 && abs(result.length - extent) < 1e-12,
-                      "Grip at \(start) moved the wrong boundary or escaped the canvas")
+            let result = TPEdgeRangeBar.adjusted(center: 0.5, length: 0.5, width: 30, right: false,
+                direction: 1, canvas: canvas, moving: start == 400, first: .zero,
+                translation: CGSize(width: 9, height: CGFloat(delta)), widthRange: 12...88)
+            try check(abs(result.center - position) < 1e-12 && abs(result.length - extent) < 1e-12 &&
+                      result.width == (start == 400 ? 30 : 39), "Wrong drag at \(start)")
             try set(false, result.center, result.length)
+        }
+        for (delta, expected) in [(8.0,22.0), (-12,42), (100,12), (-110,88)] {
+            let result = TPEdgeRangeBar.adjusted(center: 0.85, length: 0.2, width: 30, right: true,
+                direction: 1, canvas: canvas, moving: false, first: .zero,
+                translation: CGSize(width: CGFloat(delta), height: -240), widthRange: 12...88)
+            try check(result.width == expected && result.center == 0.85 && abs(result.length - 0.3) < 1e-12,
+                      "Right edge inward/outward drag or lower limit")
+        }
+        for right in [false, true] {
+            for (direction, dx, dy) in [(1, 6, -80), (3, 40, 6), (4, -40, -6)] {
+                let first = CGSize(width: 9, height: -7)
+                let end = CGSize(width: CGFloat(9 + dx), height: CGFloat(-7 + dy))
+                let body = TPEdgeRangeBar.adjusted(center: 0.25, length: 0.5, width: 30, right: right,
+                    direction: direction, canvas: canvas, moving: false, first: first, translation: end, widthRange: 12...88)
+                try check(body.center == 0.25 && abs(body.length - 0.6) < 1e-12 && body.width == (right ? 24 : 36),
+                          "Body must preserve center and use the first translation as its origin")
+                let grip = TPEdgeRangeBar.adjusted(center: 0.6, length: 0.4, width: 30, right: right,
+                    direction: direction, canvas: canvas, moving: true, first: first, translation: end, widthRange: 12...88)
+                try check(abs(grip.center - 0.5) < 1e-12 && grip.length == 0.4 && grip.width == 30,
+                          "Center grip modified the original size or moved in the wrong direction")
+            }
+            let upper = TPEdgeRangeBar.adjusted(center: 0.25, length: 0.4, width: 30, right: right,
+                direction: 1, canvas: canvas, moving: false, first: .zero,
+                translation: CGSize(width: 0, height: -1600), widthRange: 12...88)
+            try check(upper.center == 0.25 && upper.length == 1.5, "Unexpected symmetric length cap")
         }
         try store.apply(.setOption(id: id, value: .resetEdgeRanges))
         try hit(15, 730, true)
@@ -89,6 +116,21 @@ enum TPEdgeRangeChecks {
         try check(saved.leftLengthFraction == 0.5 && saved.leftPositionFraction == 0.25 &&
                   saved.rightLengthFraction == 0.15 && saved.rightPositionFraction == 0.75,
                   "Left and right edits must be independent")
+        for direction in [1, 3, 4] {
+            let expected = saved.rectangles(longSide: 800, shortSide: 400, direction: direction, side: .both)
+            let actual = [false, true].map { right in
+                TPEdgeRangeBar.frame(right: right, canvas: CGSize(width: 400, height: 800),
+                    center: right ? saved.rightPositionFraction : saved.leftPositionFraction,
+                    length: right ? saved.rightLengthFraction : saved.leftLengthFraction,
+                    width: saved.width, direction: direction)
+            }
+            for index in 0..<2 {
+                let a = actual[index], b = expected[index]
+                try check(abs(Double(a.minX-b.minX)) < 1e-9 && abs(Double(a.minY-b.minY)) < 1e-9 &&
+                          abs(Double(a.width-b.width)) < 1e-9 && abs(Double(a.height-b.height)) < 1e-9,
+                          "Editor frame and live trigger differ in direction \(direction)")
+            }
+        }
         func assertBars(_ name: String, right: Bool) throws {
             let page = TPSettingsRoot(snapshot: store.snapshot, onAction: store.apply)
             let overlay = page.edgeOverlay(store.preferences).frame(width: 400, height: 800).background(Color.white)

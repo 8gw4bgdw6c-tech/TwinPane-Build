@@ -44,7 +44,7 @@ def contracts(src):
     require("launch-isolation", "result.shortcutApplicationIDs = []" in p)
     require("setting-retention", "next.shortcutApplicationIDs = shortcutApplicationIDs" in p)
     require("independent-action", "case setApplicationShortcut(bundleID: String, enabled: Bool)" in m)
-    require("retired-gate", "case .setOption, .setApplicationRatio, .setApplicationShortcut:" in s)
+    require("retired-gate", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut:" in s)
     branch = s.split("case let .setApplicationShortcut(bundleID, enabled):", 1)[-1].split("case .setApplicationEnabled", 1)[0]
     require("directory-validation", "guard !bundleID.trimmingCharacters" in branch and
             "snapshot.applications.contains(where: { $0.bundleID == bundleID })" in branch)
@@ -52,12 +52,12 @@ def contracts(src):
     require("ordered-removal", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }" in branch)
     require("ratio-isolation", "tidyRatios = false" in branch and "if tidyRatios && next.tidyCustom" in s)
     require("edge-ratio-isolation", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }" in s)
-    noop = s.find("guard next != preferences || originalWrite != nil || page != snapshot.page || filter != snapshot.filter else")
+    noop = s.find("guard next != preferences || originalWrite != nil || ringWrite != nil || page != snapshot.page || filter != snapshot.filter else")
     candidate = s.find("let candidate = try Self.makeSnapshot")
     write = s.find("try JSONEncoder().encode(next).write(to: url, options: .atomic)")
     commit = s.find("state = State(preferences: next, snapshot: candidate)")
     require("transaction-order", 0 <= noop < candidate < write < commit)
-    require("suite-write-not-short-circuited", "guard next != preferences || originalWrite != nil || page != snapshot.page || filter != snapshot.filter else" in s)
+    require("suite-write-not-short-circuited", "guard next != preferences || originalWrite != nil || ringWrite != nil || page != snapshot.page || filter != snapshot.filter else" in s)
     require("immutable-seed", "private let callerHeaderIDs: [String]" in s and
             s.count("headerApplicationIDs: callerHeaderIDs,") == 2 and
             "headerApplicationIDs: snapshot.headerApplicationIDs" not in s)
@@ -132,13 +132,13 @@ mutations = [
     ("preferences", "try values.decode([String].self, forKey: .shortcutApplicationIDs)", "try values.decodeIfPresent([String].self, forKey: .shortcutApplicationIDs) ?? []", "strict-decode"),
     ("preferences", "result.shortcutApplicationIDs = []", "", "launch-isolation"),
     ("preferences", "next.shortcutApplicationIDs = shortcutApplicationIDs", "", "setting-retention"),
-    ("store", "case .setOption, .setApplicationRatio, .setApplicationShortcut:", "case .setOption, .setApplicationRatio:", "retired-gate"),
+    ("store", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut:", "case .setOption, .setApplicationRatio:", "retired-gate"),
     ("store", "guard !bundleID.trimmingCharacters", "if !bundleID.trimmingCharacters", "directory-validation"),
     ("store", "if !next.shortcutApplicationIDs.contains(bundleID)", "if true", "append-once"),
     ("store", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }", "", "ordered-removal"),
     ("store", "tidyRatios = false\n        case .setApplicationEnabled", "tidyRatios = true\n        case .setApplicationEnabled", "ratio-isolation"),
     ("store", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }", "", "edge-ratio-isolation"),
-    ("store", "guard next != preferences || originalWrite != nil || page != snapshot.page || filter != snapshot.filter else", "guard true else", "suite-write-not-short-circuited"),
+    ("store", "guard next != preferences || originalWrite != nil || ringWrite != nil || page != snapshot.page || filter != snapshot.filter else", "guard true else", "suite-write-not-short-circuited"),
     ("store", "try JSONEncoder().encode(next).write(to: url, options: .atomic)", "", "transaction-order"),
     ("store", "headerApplicationIDs: callerHeaderIDs,", "headerApplicationIDs: snapshot.headerApplicationIDs,", "immutable-seed"),
     ("store", "(headerApplicationIDs + preferences.shortcutApplicationIDs).filter", "headerApplicationIDs.filter", "header-consumption"),
@@ -196,17 +196,18 @@ expected_changed = set(PATHS.values()) | {
     "ui/TPSettingsComponents.swift", "native/TPSceneHost.h", "native/TPSceneHost.mm",
     "native/TPActiveSceneSelection.h", "native/TPSceneHost.h", "native/TPSceneHost.mm", "native/TPRuntimeActiveSceneBootstrap.mm", "native/TPRuntimeApplications.mm", "source/TPRuntimeWindowHost.swift",
     "native/TPRuntimeSettingsEntry.mm", "preferences/TPPreferencesController.m", "source/TwinPane-Bridging-Header.h",
-    "ui/TPSettingsCatalog.swift", "ui/TPSettingsModels.swift", "ui/TPSettingsStore.swift", "ui/TPSettingsRoot.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
+    "ui/TPSettingsCatalog.swift", "ui/TPConnectedSettings.swift", "ui/TPSettingsModels.swift", "ui/TPSettingsStore.swift", "ui/TPSettingsRoot.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
     "source/TPCardRenderer.swift", "source/TPWindowConfiguration.swift", "source/TPWindowModel.swift", "source/TPEdgeActivationRegions.swift",
     "source/TPRingSelectionOwner.swift", "source/TPRingWindowItem.swift", "source/TPRuntimeFirstLaunch.swift",
     "source/TPSystemRingInput.swift", "native/TPRuntimeWindowHook.mm", "source/TwinPaneOwnedRingIcons.swift", "source/TwinPaneOwnedRingView.swift",
     "source/TwinPaneRingState.swift", "source/TwinPaneRingWindowIcons.swift"}
 expected_changed |= {
+    "source/TwinPaneRingItemLayout.swift", "source/TwinPanePinnedSelection.swift", "source/TwinPaneRingTripleTap.swift",
     "source/TPGeometry.c", "source/TPGeometry.h", "source/TPNativeCanvasView.swift",
     "source/TPRuntimeLaunchConfiguration.swift", "source/TPRuntimeRingController.swift",
     "source/TPRuntimeRingRootView.swift", "source/TPGestureContract.swift",
     "source/TPCardViewController.swift", "source/TPWindowStackController.swift",
-    "source/TPCardContent.swift", "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPCardContentChecks.swift"}
+    "source/TPCardContent.swift", "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPSettingsModelMain.swift", "ui/Tests/TPCardContentChecks.swift"}
 assert set(changed) == expected_changed, ("unexpected production change", changed)
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())
