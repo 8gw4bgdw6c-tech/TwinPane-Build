@@ -10,7 +10,139 @@ enum TPEdgeRangeChecks {
         override func location(in view: UIView?) -> CGPoint { point }
     }
 
+    // Isolated original-format suite, validated fixture catalog, real ring projection.
+    private static func checkApplicationOrder(_ check: (Bool, String) throws -> Void) throws {
+        let domain = "com.twinpane.test.apps.\(UUID().uuidString)"
+        guard let suite = UserDefaults(suiteName: domain) else { throw TPSettingsInputError.invalid("Apps suite") }
+        func open() throws -> TPSettingsStore {
+            let bridge = try TPOriginalPreferences(suite: UserDefaults(suiteName: domain), keyboardSuite: suite)
+            return try TPSettingsStore(preferences: bridge.bootstrapWindowPreferences(displayMinimum: 400),
+                applications: [], headerApplicationIDs: [], preferencesURL: nil, originalBridge: bridge, displayMinimum: 400)
+        }
+        let empty = try open()
+        try check(TPOriginalPreferences.suiteName == "com.nx.stheno" && empty.preferences.shortcutApplicationIDs.isEmpty &&
+                  suite.object(forKey: "Apps") == nil, "A missing Apps key must not seed default icons")
+        var ids = (0..<26).map { "test.order.\($0)" }
+        let first = ids[0], last = ids[25], hidden = ids[4]
+        let raw = "  " + ids.joined(separator: "  ") + " " + first + " "
+        suite.set(raw, forKey: "Apps")
+        let store = try open()
+        try check(store.preferences.shortcutApplicationIDs == ids && store.snapshot.headerApplicationIDs.isEmpty,
+                  "Cold Apps order, spacing, duplicate handling or pending directory")
+        try store.refreshRuntimeApplications([])
+        try check(suite.string(forKey: "Apps") == raw && store.preferences.shortcutApplicationIDs == ids,
+                  "An unready catalog rewrote the persisted data")
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 16, height: 16)).image { context in
+            context.cgContext.setFillColor(UIColor.black.cgColor)
+            context.cgContext.fill(CGRect(x: 0, y: 0, width: 16, height: 16))
+        }
+        let records: [[String: Any]] = ids.reversed().map { id in
+            ["bundleIdentifier": id, "displayName": id, "isSystem": false, "launchOrientation": 1, "image": image]
+        }
+        let partial = records.filter { ($0["bundleIdentifier"] as? String) != hidden }
+        let stack = TPWindowStackController()
+        let owner = try TPRingSelectionOwner.initial(settings: store, stack: stack, minimum: 400, maximum: 800)
+        owner.ring.launchOrientations = try TPRuntimeSettingsEntry.refreshApplications(in: store,
+            catalog: { partial }, whileCurrent: { true })
+        let visible = ids.filter { $0 != hidden }
+        try check(store.snapshot.headerApplicationIDs == visible && suite.string(forKey: "Apps") == raw,
+                  "The catalog must not alphabetize or discard unresolved choices")
+        try check(owner.ring.items(in: stack).map(\.id) == visible.map { TPRingItem.ID.shortcut($0) },
+                  "The live ring must use the same saved order as the editor")
+        let revision = store.snapshot.revision
+        let layout = TPSettingsHeroProjection(size: CGSize(width: 205, height: 128), count: visible.count,
+                                              preferences: store.preferences)
+        let frame = CGRect(origin: .zero, size: layout.canvas)
+        try check(layout.centers.count == 25 && layout.iconSize > 0 && layout.iconSize < 48 &&
+                  layout.centers.allSatisfy { frame.contains($0) }, "Projected icons clipped or capped at 18")
+        let start = layout.centers[0], end = layout.centers[24]
+        let hero = TPSettingsHero(applications: store.snapshot.applications, orderedIDs: store.snapshot.headerApplicationIDs,
+                                  preferences: store.preferences, revision: revision, onAction: { _ in })
+            .frame(width: 205, height: 128).background(Color.white)
+        let renderer = ImageRenderer(content: hero)
+        renderer.scale = 1
+        let pixel = CGRect(x: end.x.rounded(.down), y: end.y.rounded(.down), width: 1, height: 1)
+        guard let sample = renderer.uiImage?.cgImage?.cropping(to: pixel),
+              let ctx = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let pixels = ctx.data else { throw TPSettingsInputError.invalid("Cannot render hero projection") }
+        ctx.draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        try check(pixels.load(as: UInt8.self) < 80, "The projected 25th icon is missing from the actual hero")
+        let quarter = try store.preferences.setting("carrierShape", to: .choice("quarter"))
+        let sector = TPSettingsHeroProjection(size: CGSize(width: 393, height: 260), count: 25, preferences: quarter)
+        try check(sector.centers.enumerated().allSatisfy { index, point in
+            if index == 0 { return true }
+            let origin = sector.centers[0]
+            return sector.placement(from: 0, translation: CGSize(width: point.x-origin.x, height: point.y-origin.y)).target == index
+        }, "Quarter-circle slots do not match their scaled targets")
+        let preview = layout.placement(from: 0, translation: CGSize(width: end.x-start.x, height: end.y-start.y))
+        try check(preview.target == 24 && abs(preview.center.x-end.x) < 0.001 && abs(preview.center.y-end.y) < 0.001,
+                  "A scaled cross-ring drop used the wrong coordinate space")
+        try check(layout.placement(from: 0, translation: .zero).target == nil &&
+                  layout.placement(from: 0, translation: CGSize(width: -500, height: 0)).target == nil &&
+                  layout.placement(from: 0, translation: CGSize(width: -start.x, height: -start.y)).target == nil,
+                  "Return, outside and empty positions must cancel")
+        try check(store.snapshot.revision == revision && suite.string(forKey: "Apps") == raw,
+                  "Preview committed before a drop")
+        var rejected = false
+        do { try store.apply(.swapApplicationShortcuts(source: first, target: hidden, revision: revision)) }
+        catch TPSettingsInputError.invalid(_) { rejected = true }
+        try check(rejected && store.snapshot.revision == revision && suite.string(forKey: "Apps") == raw,
+                  "An unavailable target accepted a drop")
+        let drop = TPSettingsAction.swapApplicationShortcuts(source: first, target: last, revision: revision)
+        try store.apply(drop)
+        ids.swapAt(0, 25)
+        let swapped = ids.filter { $0 != hidden }
+        try check(store.snapshot.revision == revision + 1 && store.preferences.shortcutApplicationIDs == ids &&
+                  store.snapshot.headerApplicationIDs == swapped && suite.string(forKey: "Apps") == ids.joined(separator: " "),
+                  "Swap must publish once and retain the hidden entry at its original position")
+        try check(owner.ring.items(in: stack).map(\.id) == swapped.map { TPRingItem.ID.shortcut($0) },
+                  "Live shortcut projection reused a stale revision")
+        rejected = false
+        do { try store.apply(drop) } catch TPSettingsInputError.invalid(_) { rejected = true }
+        try check(rejected && store.snapshot.revision == revision + 1, "Stale drag was replayed")
+        try store.apply(.swapApplicationShortcuts(source: first, target: first, revision: revision + 1))
+        try check(store.snapshot.revision == revision + 1, "Dropping in place must be a no-op")
+        let restored = try open()
+        try check(restored.preferences.shortcutApplicationIDs == ids && restored.snapshot.applications.isEmpty,
+                  "A fresh store lost the edited Apps order")
+        _ = try TPRuntimeSettingsEntry.refreshApplications(in: restored, catalog: { records }, whileCurrent: { true })
+        try check(restored.snapshot.headerApplicationIDs == ids, "Returning app must recover its position")
+        try restored.apply(.setApplicationShortcut(bundleID: last, enabled: false))
+        ids.removeFirst()
+        try check(suite.string(forKey: "Apps") == ids.joined(separator: " "), "Removing a choice lost relative order")
+        try restored.apply(.setApplicationShortcut(bundleID: last, enabled: true))
+        ids.append(last)
+        try check(restored.snapshot.headerApplicationIDs == ids && suite.string(forKey: "Apps") == ids.joined(separator: " "),
+                  "Re-adding a choice must append once to Apps")
+        let before = restored.snapshot.revision
+        suite.set(hidden, forKey: "Apps")
+        rejected = false
+        do { try restored.apply(.swapApplicationShortcuts(source: first, target: last, revision: before)) }
+        catch TPSettingsInputError.invalid(_) { rejected = true }
+        try check(rejected && restored.snapshot.revision == before && restored.preferences.shortcutApplicationIDs == ids &&
+                  suite.string(forKey: "Apps") == hidden, "A stale owner overwrote a newer suite value")
+        let single = try open()
+        _ = try TPRuntimeSettingsEntry.refreshApplications(in: single, catalog: { records }, whileCurrent: { true })
+        try single.apply(.setApplicationShortcut(bundleID: hidden, enabled: false))
+        try check(single.preferences.shortcutApplicationIDs.isEmpty && suite.string(forKey: "Apps") == "",
+                  "Explicitly removing the last choice must serialize an empty string")
+        suite.set(ids.joined(separator: " "), forKey: "Apps")
+        restored.retireHostWrites()
+        rejected = false
+        do { try restored.apply(.swapApplicationShortcuts(source: first, target: last, revision: before)) }
+        catch TPSettingsInputError.invalid(_) { rejected = true }
+        try check(rejected && restored.snapshot.revision == before && suite.string(forKey: "Apps") == ids.joined(separator: " "),
+                  "Retired host accepted a drop")
+        suite.set([first, last], forKey: "Apps")
+        rejected = false
+        do { _ = try open() } catch TPSettingsInputError.invalid(_) { rejected = true }
+        try check(rejected && suite.stringArray(forKey: "Apps") == [first, last],
+                  "An unknown Apps storage format must be rejected without rewriting")
+    }
+
     static func run(_ check: (Bool, String) throws -> Void) throws {
+        try checkApplicationOrder(check)
         let defaults = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 18,
             customDampingEnabled: false, damping: 1.1, fourEdges: false)
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("edges-\(UUID()).json")

@@ -311,6 +311,43 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
         throw RingOwnedChecks.Failure.assertion("Actual close control did not detach only its own session")
     }
     try checkHandles("restored", editing: false)
+    // User case: both shortcuts already selected, real editor just closed.
+    // Only the gesture samples are fixtures, never attempt a launch here.
+    guard ring.parent === stack, let rect = ring.systemInput.handleRects.first else {
+        throw RingOwnedChecks.Failure.assertion("No mounted edge after closing settings")
+    }
+    let pan = A31CanvasPan(target: nil, action: nil)
+    let grabber = UIPanGestureRecognizer(target: nil, action: nil)
+    let partial = UIView(frame: CGRect(x: 12, y: 10, width: 34, height: 65))
+    partial.isUserInteractionEnabled = false
+    stack.view.addSubview(partial)
+    partial.addGestureRecognizer(pan)
+    partial.addGestureRecognizer(grabber)
+    let contact = NSObject()
+    let input = ring.systemInput
+    pan.sample = CGPoint(x: rect.midX, y: rect.midY)
+    guard try input.receive(.hit, recognizer: pan, touch: contact, state: .possible,
+                            participantActive: true, hitPoint: pan.sample),
+          try input.receive(.grabber, recognizer: grabber, touch: contact, state: .possible,
+                            participantActive: true),
+          try input.receive(.admit, recognizer: pan, touch: contact, state: .possible,
+                            participantActive: true) else {
+        throw RingOwnedChecks.Failure.assertion("No Fluid admission after a Grabber-first query")
+    }
+    try input.receive(.down, recognizer: pan, touch: contact, state: .possible, participantActive: true)
+    try input.receive(.move, recognizer: pan, touch: contact, state: .began, participantActive: true)
+    for dx in [12, 110] {
+        pan.travel.x = CGFloat(dx) * (rect.midX < window.bounds.midX ? 1 : -1)
+        pan.sample.x = rect.midX + pan.travel.x
+        try input.receive(.move, recognizer: pan, touch: contact, state: .changed, participantActive: true)
+    }
+    guard ring.presentation.isVisible, pan.measuredIn === stack.view, store.snapshot.headerApplicationIDs == [secondID, firstID] else {
+        throw RingOwnedChecks.Failure.assertion("Mounted ring stayed hidden before release or used the partial input view")
+    }
+    try input.receive(.cancel, recognizer: pan, touch: contact, state: .cancelled, participantActive: true)
+    partial.removeFromSuperview()
+    guard !ring.presentation.isVisible else { throw RingOwnedChecks.Failure.assertion("Cancel retained ring") }
+    print("TWINPANE_CLOSED_EDITOR_RING_PASS visibleBeforeUp=true partialSource=true shortcuts=2 systemTouch=false")
     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
         TPRuntimeWindowHost.presentSettings(settings: store, launchOrientations: orientations) { error in
             if let error { continuation.resume(throwing: error) }
@@ -331,7 +368,73 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
         throw RingOwnedChecks.Failure.assertion("Exact Scene retirement left a visible host or settings session")
     }
     try TPRuntimeWindowHost.retireActiveScene(scene)
+    let borrowed = A31CarrierFixture(windowScene: scene)
+    let original = UIViewController()
+    // A clear carrier background and one interactive status-bar control above
+    // the canvas. Go through UIWindow.hitTest; a direct canvas hit alone is not enough.
+    original.view.isUserInteractionEnabled = false
+    borrowed.rootViewController = original
+    borrowed.frame = scene.screen.bounds
+    borrowed.isHidden = false
+    let indicator = UIButton(frame: CGRect(x: 14, y: 12, width: 40, height: 30))
+    borrowed.addSubview(indicator)
+    borrowed.layoutIfNeeded()
+    let originalCenter = borrowed.hitTest(center, with: nil)
+    try TPRuntimeWindowHost.bindActiveScene(scene, statusBarClass: A31CarrierFixture.self)
+    borrowed.layoutIfNeeded()
+    guard borrowed.rootViewController === original, borrowed.windowScene === scene, !borrowed.isHidden,
+          let canvas = borrowed.subviews.first as? TPWindowStackView,
+          canvas.hitTest(center, with: nil) == nil, borrowed.hitTest(center, with: nil) === originalCenter,
+          borrowed.hitTest(CGPoint(x: 34, y: 27), with: nil) === indicator,
+          let edge = borrowed.hitTest(stripPoint, with: nil) as? TPRingEdgeHandleView,
+          edge.isDescendant(of: canvas), edge.input !== input,
+          let restored = try TPRuntimeWindowHost.mountedRingSettings(), restored !== store,
+          restored.preferences.shortcutApplicationIDs == [secondID, firstID] else {
+        throw RingOwnedChecks.Failure.assertion("Borrowed canvas mutated the carrier, blocked blank space or lost order")
+    }
+    try restored.refreshRuntimeApplications(applications)
+    edge.input.acceptLaunchOrientations(orientations)
+    let local = A31CanvasPan(target: nil, action: nil)
+    edge.addGestureRecognizer(local)
+    let start = edge.convert(stripPoint, from: borrowed)
+    let localTouch = NSObject()
+    local.sample = start
+    try edge.input.receiveHandle(.down, recognizer: local, touch: localTouch, state: .possible, start: start)
+    try edge.input.receiveHandle(.move, recognizer: local, touch: localTouch, state: .began)
+    for step in [12, 110] {
+        local.travel.x = CGFloat(step) * (start.x < center.x ? 1 : -1)
+        local.sample.x = start.x + local.travel.x
+        try edge.input.receiveHandle(.move, recognizer: local, touch: localTouch, state: .changed)
+    }
+    guard let root = edge.superview as? TPRuntimeRingRootView,
+          let mountedController = root.next as? TPRuntimeRingController,
+          mountedController.presentation.isVisible, local.measuredIn === canvas else {
+        throw RingOwnedChecks.Failure.assertion("Borrowed-window handle did not expand on the mounted canvas")
+    }
+    try edge.input.receiveHandle(.cancel, recognizer: local, touch: localTouch, state: .cancelled)
+    guard !mountedController.presentation.isVisible, !edge.input.trackingHandle else {
+        throw RingOwnedChecks.Failure.assertion("Borrowed-window cancellation retained the live sequence")
+    }
+    try TPRuntimeWindowHost.retireActiveScene(scene)
+    guard canvas.superview == nil, !borrowed.isHidden, borrowed.windowScene === scene,
+          borrowed.hitTest(stripPoint, with: nil) !== edge,
+          borrowed.rootViewController === original else {
+        throw RingOwnedChecks.Failure.assertion("Borrowed carrier was torn down with its content")
+    }
+    borrowed.isHidden = true
+    borrowed.windowScene = nil
+    print("TWINPANE_BORROWED_WINDOW_PASS rootPreserved=true restoredApps=2 transparentCenter=true localVisibleBeforeUp=true privateWindow=false")
     return mounted
+}
+
+private final class A31CarrierFixture: UIWindow {}
+private final class A31CanvasPan: UIPanGestureRecognizer {
+    var sample = CGPoint.zero
+    var travel = CGPoint.zero
+    weak var measuredIn: UIView?
+    override func location(in view: UIView?) -> CGPoint { measuredIn = view; return sample }
+    override func velocity(in view: UIView?) -> CGPoint { .zero }
+    override func translation(in view: UIView?) -> CGPoint { travel }
 }
 
 // Only render local synthetic rows, never a live app directory or a device screen.

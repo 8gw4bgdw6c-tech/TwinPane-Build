@@ -44,13 +44,13 @@ def contracts(src):
     require("launch-isolation", "result.shortcutApplicationIDs = []" in p)
     require("setting-retention", "next.shortcutApplicationIDs = shortcutApplicationIDs" in p)
     require("independent-action", "case setApplicationShortcut(bundleID: String, enabled: Bool)" in m)
-    require("retired-gate", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut:" in s)
+    require("retired-gate", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut, .swapApplicationShortcuts:" in s)
     branch = s.split("case let .setApplicationShortcut(bundleID, enabled):", 1)[-1].split("case .setApplicationEnabled", 1)[0]
     require("directory-validation", "guard !bundleID.trimmingCharacters" in branch and
             "snapshot.applications.contains(where: { $0.bundleID == bundleID })" in branch)
     require("append-once", "if !next.shortcutApplicationIDs.contains(bundleID) { next.shortcutApplicationIDs.append(bundleID) }" in branch)
     require("ordered-removal", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }" in branch)
-    require("ratio-isolation", "tidyRatios = false" in branch and "if tidyRatios && next.tidyCustom" in s)
+    require("ratio-isolation", branch.count("tidyRatios = false") == 2 and "if tidyRatios && next.tidyCustom" in s)
     require("edge-ratio-isolation", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }" in s)
     noop = s.find("guard next != preferences || originalWrite != nil || ringWrite != nil || page != snapshot.page || filter != snapshot.filter else")
     candidate = s.find("let candidate = try Self.makeSnapshot")
@@ -71,9 +71,15 @@ def contracts(src):
     require("shortcut-toggle", "onAction(.setApplicationShortcut(bundleID: application.bundleID, enabled: $0))" in c and
             'Text("加入应用盘")' in c and "浮窗激活" not in c and "onAction(.setApplicationEnabled" not in c)
     require("root-binding", "shortcutEnabled: connectedStore.map { $0.preferences.shortcutApplicationIDs.contains(app.bundleID) }" in r)
-    require("existing-launch-path", "orderedIDs: snapshot.headerApplicationIDs" in r and
-            "onLaunchApplication: { launchApplication($0) }" in r and "try handler(bundleID)" in r and
-            "if launchableApplicationIDs.contains(app.bundleID)" in c and "onLaunchApplication(app.bundleID)" in c)
+    hero = c.split('struct TPSettingsHero: View')[1].split('struct TPSettingsApplicationImage: View')[0]
+    require("reorder-not-launch", "orderedIDs: snapshot.headerApplicationIDs" in r and
+            'onAction(.swapApplicationShortcuts(' in hero and '.prefix(' not in hero and
+            'onLaunchApplication' not in hero and 'DragGesture(' in hero and '.onEnded' in hero)
+    require("existing-launch-path", 'try handler(bundleID)' in r and 'launchableApplicationIDs.contains(app.bundleID)' in r and
+            'launchApplication(app.bundleID)' in r)
+    require("swap-guard", 'snapshot.revision == revision' in s and
+            'next.shortcutApplicationIDs.swapAt(from, to)' in s)
+    require("apps-write", candidate < s.find('try originalBridge.writeApplicationIDs(') < commit)
     require("factory-empty-seed", "headerApplicationIDs: [], preferencesURL:" in e)
     require("honest-empty-prompt", "到用户或系统页，开启“加入应用盘”" in c and "尚无应用目录" not in c)
     actions = set(re.findall(r"^    case (\w+)", m.split("public enum TPSettingsAction", 1)[1].split("public struct TPSettingsSnapshot", 1)[0], re.M))
@@ -84,15 +90,28 @@ def contracts(src):
 
 assert not contracts(SOURCES), contracts(SOURCES)
 assert 'SBFluidSwitcherScreenEdgePanGestureRecognizer' in NATIVE_HOOK
-assert 'observeOriginalPullAdmission' in NATIVE_HOOK and 'previousTongueAdmit' in NATIVE_HOOK
-assert 'touch.phase == UITouchPhaseBegan && allowed' in NATIVE_HOOK
-assert 'observeScreenEdgePan<Down>' in NATIVE_HOOK and 'observeScreenEdgePan<Move>' in NATIVE_HOOK
-assert 'observeScreenEdgePan<Up>' in NATIVE_HOOK and 'observeScreenEdgeReset' in NATIVE_HOOK
+assert '{Grabber, grabberTongue, receive, (IMP)observeDelegate<Grabber>' in NATIVE_HOOK
+assert '{Admit, manager, receive, (IMP)observeDelegate<Admit>' in NATIVE_HOOK
+assert 'Class manager = NSClassFromString(@"SBFluidSwitcherGestureManager");' in NATIVE_HOOK
+for event, selector in [('HomeAction','_handleClickAndDragHomeGesture:'),('DeckAction','_handleDeckSwitcherPanGesture:'),('CompleteAction','handleTransitionRequestForGestureComplete:')]:
+    assert f'{{{event}, manager, NSSelectorFromString(@"{selector}"), (IMP)arbitrateAction<{event}>, "v@:@"}}' in NATIVE_HOOK
+assert 'touch.phase == UITouchPhaseBegan &&' in NATIVE_HOOK
+assert 'observeScreenEdgePan' not in NATIVE_HOOK and 'emitPanOnce(Admit' not in NATIVE_HOOK
 assert 'static bool emitPanOnce' in NATIVE_HOOK and 'lastTouchTimestamp == timestamp' in NATIVE_HOOK
-assert 'E == Admit && [recognizer isKindOfClass:UIPanGestureRecognizer.class]' in NATIVE_HOOK
-assert 'emitPanOnce(Admit, (UIPanGestureRecognizer *)recognizer, touch)' in NATIVE_HOOK
-assert 'const BOOL allowed = ((Original)previousTongueAdmit)(target, selector, recognizer, touch)' in NATIVE_HOOK
-assert 'return allowed;' in NATIVE_HOOK
+assert 'return E == Admit ? YES : NO;' in NATIVE_HOOK and 'return ((Original)previous[E])(target, selector, recognizer, touch);' in NATIVE_HOOK
+assert '"B@:q@@B@"' in NATIVE_HOOK and 'participantActive: Bool, manager: AnyObject?) -> Bool' in WINDOW_HOST
+INPUT = (STAGE / 'source/TPSystemRingInput.swift').read_text()
+assert 'contact === touch' in INPUT.split('if event == .grabber {')[1].split('}')[0]
+assert 'proposals.setObject(Proposal(view, manager: manager), forKey: input)' in INPUT and 'proposal.view === view' in INPUT
+assert 'candidate.manager === manager && candidate.down != nil' in INPUT and 'ownsSystemRingAction:input manager:manager' in NATIVE_HOOK
+assert 'if event == .hit && touch?.view is TPRingEdgeHandleView' in WINDOW_HOST and 'phase == .pending && proposals.count == 0' in INPUT
+assert 'if phase == .pending, contact === touch, proposals.count > 0 { return }' in INPUT and 'proposal.manager === manager' in INPUT
+assert 'if proposals.count > 1' in INPUT and 'if phase == .pending' in INPUT and 'phase = .contending' in INPUT
+assert 'touch.location(in: canvas)' in WINDOW_HOST and 'sharesDisplayBasis(canvas, screen: scene.screen)' in WINDOW_HOST
+assert 'let canvas = stack.viewIfLoaded ?? view' in INPUT and 'owner.changed(input, in: canvas)' in INPUT
+assert 'window.insertSubview(stack.view, at: 0)' in WINDOW_HOST and 'if embedded {\n                stack.viewIfLoaded?.removeFromSuperview()' in WINDOW_HOST
+assert 'bar.windowScene === scene' in WINDOW_HOST and 'bars.count == 1' in WINDOW_HOST and '"StatusBarGroup"' in WINDOW_HOST
+assert 'makeKeyAndVisible' not in WINDOW_HOST and 'keyWindow' not in WINDOW_HOST
 assert 'input.handleRects.contains(where: { $0.contains(point) }) { return false }' in WINDOW_HOST
 # Original ordinary content: exact Scene clientSettings.layers -> contextID
 # filter -> _UIContextLayerHostView(same layer pointer) -> same host UIView array.
@@ -132,7 +151,7 @@ mutations = [
     ("preferences", "try values.decode([String].self, forKey: .shortcutApplicationIDs)", "try values.decodeIfPresent([String].self, forKey: .shortcutApplicationIDs) ?? []", "strict-decode"),
     ("preferences", "result.shortcutApplicationIDs = []", "", "launch-isolation"),
     ("preferences", "next.shortcutApplicationIDs = shortcutApplicationIDs", "", "setting-retention"),
-    ("store", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut:", "case .setOption, .setApplicationRatio:", "retired-gate"),
+    ("store", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut, .swapApplicationShortcuts:", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut:", "retired-gate"),
     ("store", "guard !bundleID.trimmingCharacters", "if !bundleID.trimmingCharacters", "directory-validation"),
     ("store", "if !next.shortcutApplicationIDs.contains(bundleID)", "if true", "append-once"),
     ("store", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }", "", "ordered-removal"),
@@ -146,7 +165,10 @@ mutations = [
     ("store", "case .setApplicationEnabled, .openApplication:", "case .openApplication:", "old-refusals"),
     ("store", '? .unconnected("应用激活开关和完整详情尚未接入") : app.connection', '? .connected : app.connection', "activation-not-connected"),
     ("components", "onAction(.setApplicationShortcut(bundleID:", "onAction(.setApplicationEnabled(bundleID:", "shortcut-toggle"),
-    ("root", "onLaunchApplication: { launchApplication($0) }", "onLaunchApplication: { _ in }", "existing-launch-path"),
+    ("root", "try handler(bundleID)", "return", "existing-launch-path"),
+    ("components", "onAction(.swapApplicationShortcuts(", "onLaunchApplication(", "reorder-not-launch"),
+    ("store", "snapshot.revision == revision", "true", "swap-guard"),
+    ("store", "try originalBridge.writeApplicationIDs(", "try droppedWriter(", "apps-write"),
     ("store", "guard Set(headerApplicationIDs).count == headerApplicationIDs.count", "guard true", "caller-seed-validation"),
     ("components", "ratioPreferences: TPWindowPreferences?, shortcutEnabled: Bool? = nil,", "ratioPreferences: TPWindowPreferences?, shortcutEnabled: Bool?,", "row-initializer-compatible"),
 ]
@@ -199,6 +221,7 @@ expected_changed = set(PATHS.values()) | {
     "ui/TPSettingsCatalog.swift", "ui/TPConnectedSettings.swift", "ui/TPSettingsModels.swift", "ui/TPSettingsStore.swift", "ui/TPSettingsRoot.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
     "source/TPCardRenderer.swift", "source/TPWindowConfiguration.swift", "source/TPWindowModel.swift", "source/TPEdgeActivationRegions.swift",
     "source/TPRingSelectionOwner.swift", "source/TPRingWindowItem.swift", "source/TPRuntimeFirstLaunch.swift",
+    "native/TPRuntimeSceneCapture.mm", "source/TwinPaneChangedTransition.swift",
     "source/TPSystemRingInput.swift", "native/TPRuntimeWindowHook.mm", "source/TwinPaneOwnedRingIcons.swift", "source/TwinPaneOwnedRingView.swift",
     "source/TwinPaneRingState.swift", "source/TwinPaneRingWindowIcons.swift"}
 expected_changed |= {
