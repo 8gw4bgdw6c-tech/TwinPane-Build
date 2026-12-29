@@ -118,8 +118,8 @@ try:
             'corner-zero-first.png','corner-zero-repeat.png','corner-zero-fresh.png']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
-    # Run111 931 + cold-empty owner 10 + terminal close 3; existing-Scene wait is already in A33.
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==944 and r['mainThread'] and r['simulator'],r
+    # Run111 931 + A32 existing-Scene wait 1 + cold-empty owner 10 + terminal close 3.
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==945 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
