@@ -20,7 +20,9 @@ enum TPEdgeRangeChecks {
                 applications: [], headerApplicationIDs: [], preferencesURL: nil, originalBridge: bridge, displayMinimum: 400)
         }
         let empty = try open()
-        try check(TPOriginalPreferences.suiteName == "com.nx.stheno" && empty.preferences.shortcutApplicationIDs.isEmpty &&
+        try check(TPOriginalPreferences.suiteName == "com.twinpane.settings" &&
+                  TPOriginalPreferences.builtinKeyboardSuiteName == "com.twinpane.settings.builtinkeyboard" &&
+                  empty.preferences.shortcutApplicationIDs.isEmpty &&
                   suite.object(forKey: "Apps") == nil, "A missing Apps key must not seed default icons")
         var ids = (0..<26).map { "test.order.\($0)" }
         let first = ids[0], last = ids[25], hidden = ids[4]
@@ -56,9 +58,10 @@ enum TPEdgeRangeChecks {
         try check(layout.centers.count == 25 && layout.iconSize > 0 && layout.iconSize < 48 &&
                   layout.centers.allSatisfy { frame.contains($0) }, "Projected icons clipped or capped at 18")
         let start = layout.centers[0], end = layout.centers[24]
-        let hero = TPSettingsHero(applications: store.snapshot.applications, orderedIDs: store.snapshot.headerApplicationIDs,
-                                  preferences: store.preferences, revision: revision, onAction: { _ in })
-            .frame(width: 205, height: 128).background(Color.white)
+        var submitted: [TPSettingsAction] = []
+        let editor = TPSettingsHero(applications: store.snapshot.applications, orderedIDs: store.snapshot.headerApplicationIDs,
+                                  preferences: store.preferences, revision: revision, onAction: { submitted.append($0) })
+        let hero = editor.frame(width: 205, height: 128).background(Color.white)
         let renderer = ImageRenderer(content: hero)
         renderer.scale = 1
         let pixel = CGRect(x: end.x.rounded(.down), y: end.y.rounded(.down), width: 1, height: 1)
@@ -89,7 +92,13 @@ enum TPEdgeRangeChecks {
         catch TPSettingsInputError.invalid(_) { rejected = true }
         try check(rejected && store.snapshot.revision == revision && suite.string(forKey: "Apps") == raw,
                   "An unavailable target accepted a drop")
-        let drop = TPSettingsAction.swapApplicationShortcuts(source: first, target: last, revision: revision)
+        editor.drop(from: 0, translation: .zero, in: layout)
+        editor.drop(from: 0, translation: CGSize(width: -500, height: 0), in: layout)
+        editor.drop(from: 0, translation: CGSize(width: end.x-start.x, height: end.y-start.y), in: layout)
+        guard submitted.count == 1, let drop = submitted.first,
+              case let .swapApplicationShortcuts(from, to, rev) = drop, from == first, to == last, rev == revision else {
+            throw TPSettingsInputError.invalid("Hero drop identity or submission count")
+        }
         try store.apply(drop)
         ids.swapAt(0, 25)
         let swapped = ids.filter { $0 != hidden }

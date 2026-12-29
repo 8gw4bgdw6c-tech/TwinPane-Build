@@ -118,7 +118,8 @@ try:
             'corner-zero-first.png','corner-zero-repeat.png','corner-zero-fresh.png']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==931 and r['mainThread'] and r['simulator'],r
+    # Run111 931 + cold-empty owner 10 + terminal close 3; existing-Scene wait is already in A33.
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==944 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
@@ -172,7 +173,9 @@ try:
     assert ring_line is not None and re.fullmatch(r'RING_OWNED_SWIFT_CHECKS_PASS count=\d+ realSwift=true canvasHitTests=true hooks=false',ring_line),ring_line
     assert int(re.search(r'count=(\d+)',ring_line).group(1))==r['assertions'],(ring_line,r['assertions'])
     assert len([line for line in r['checksOutput'].splitlines() if line.startswith('ORIGINAL_SETTING_BRIDGE_PASS ')])==1
-    assert len([line for line in r['checksOutput'].splitlines() if line.startswith('ORIGINAL_LAYER_CONTENT_PASS ')])==1
+    assert lines.count('ORIGINAL_LAYER_CONTENT_PASS checks=28 orderedViews=true emptyTransparent=true')==1
+    assert lines.count('TWINPANE_EXISTING_WAIT_PASS simulatedScene=true')==1
+    assert lines.count('TWINPANE_TERMINAL_CLOSE_PASS checks=3 localUIKit=true realScene=false')==1
     for marker in ['TWINPANE_CORNER_ARBITRATION_PASS checks=185 systemTouch=false restart=false',
                    'TWINPANE_CARD_RELEASE_PASS checks=21 systemTouch=false',
                    'TWINPANE_SETTINGS_HIT_PASS idle=true editing=true inactiveAttached=true reentrant=true cardFixture=true launcherBeatsCard=true oldButtonPasses=true reopened=true systemTouch=false',

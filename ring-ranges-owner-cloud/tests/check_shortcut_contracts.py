@@ -98,7 +98,11 @@ for event, selector in [('HomeAction','_handleClickAndDragHomeGesture:'),('DeckA
 assert 'touch.phase == UITouchPhaseBegan &&' in NATIVE_HOOK
 assert 'observeScreenEdgePan' not in NATIVE_HOOK and 'emitPanOnce(Admit' not in NATIVE_HOOK
 assert 'static bool emitPanOnce' in NATIVE_HOOK and 'lastTouchTimestamp == timestamp' in NATIVE_HOOK
-assert 'return E == Admit ? YES : NO;' in NATIVE_HOOK and 'return ((Original)previous[E])(target, selector, recognizer, touch);' in NATIVE_HOOK
+delegate = NATIVE_HOOK.split('static BOOL observeDelegate(', 1)[1].split('\ntemplate<', 1)[0]
+assert 'return E == Admit ? YES : NO;' in delegate and 'return downstream;' in delegate
+assert delegate.count('((Original)previous[E])(target, selector, recognizer, touch)') == 1
+assert delegate.index('const BOOL downstream =') < delegate.index('emitRing(E, recognizer, touch, target)')
+assert 'if (downstream)' not in delegate, 'General recognizer admission is not an exclusive claim'
 assert '"B@:q@@B@"' in NATIVE_HOOK and 'participantActive: Bool, manager: AnyObject?) -> Bool' in WINDOW_HOST
 INPUT = (STAGE / 'source/TPSystemRingInput.swift').read_text()
 assert 'contact === touch' in INPUT.split('if event == .grabber {')[1].split('}')[0]
@@ -221,17 +225,19 @@ expected_changed = set(PATHS.values()) | {
     "ui/TPSettingsCatalog.swift", "ui/TPConnectedSettings.swift", "ui/TPSettingsModels.swift", "ui/TPSettingsStore.swift", "ui/TPSettingsRoot.swift", "ui/TPSettingsOptionRow.swift", "ui/TPSettingsDock.swift",
     "source/TPCardRenderer.swift", "source/TPWindowConfiguration.swift", "source/TPWindowModel.swift", "source/TPEdgeActivationRegions.swift",
     "source/TPRingSelectionOwner.swift", "source/TPRingWindowItem.swift", "source/TPRuntimeFirstLaunch.swift",
+    "source/TPFirstLaunchRequest.swift",  # A32 explicit existing-Scene admission; frozen Cloud57 hashes retained.
+    "source/TPSceneBindingCompileChecks.swift",  # A33 two MainActor probe annotations only.
     "native/TPRuntimeSceneCapture.mm", "source/TwinPaneChangedTransition.swift",
     "source/TPSystemRingInput.swift", "native/TPRuntimeWindowHook.mm", "source/TwinPaneOwnedRingIcons.swift", "source/TwinPaneOwnedRingView.swift",
     "source/TwinPaneRingState.swift", "source/TwinPaneRingWindowIcons.swift"}
 expected_changed |= {
     "source/TwinPaneRingItemLayout.swift", "source/TwinPanePinnedSelection.swift", "source/TwinPaneRingTripleTap.swift",
     "source/TPGeometry.c", "source/TPGeometry.h", "source/TPNativeCanvasView.swift",
-    "source/TPRuntimeLaunchConfiguration.swift", "source/TPRuntimeRingController.swift",
-    "source/TPRuntimeRingRootView.swift", "source/TPGestureContract.swift",
-    "source/TPCardViewController.swift", "source/TPWindowStackController.swift",
-    "source/TPCardContent.swift", "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPSettingsModelMain.swift", "ui/Tests/TPCardContentChecks.swift"}
-assert set(changed) == expected_changed, ("unexpected production change", changed)
+    "source/TPRuntimeLaunchConfiguration.swift", "source/TPRuntimeRingController.swift", "source/TPRuntimeRingRootView.swift",
+    "source/TPGestureContract.swift", "source/TPCardContent.swift", "source/TPWindowStackController.swift",
+    "source/TPRuntimeWindowHost.swift", "source/TPRuntimeFirstLaunch.swift", "source/TPCardViewController.swift",
+    "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPSettingsModelMain.swift", "ui/Tests/TPCardContentChecks.swift"}
+assert set(changed) == expected_changed, ("unexpected production change", sorted(set(changed)-expected_changed), sorted(expected_changed-set(changed)))
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())
 print(f"BASELINE_SCOPE_PASS total={len(baseline)} changed={len(changed)} unchanged={len(baseline)-len(changed)} runtimeEntryDiagnosed=true")
