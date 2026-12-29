@@ -118,8 +118,8 @@ try:
             'corner-zero-first.png','corner-zero-repeat.png','corner-zero-fresh.png']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
-    # Run111 931 + A32 existing-Scene wait 1 + cold-empty owner 10 + terminal close 3.
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==945 and r['mainThread'] and r['simulator'],r
+    # Run111 931 + existing-Scene wait 1 + cold-empty owner 10 + terminal close 3 + committed-range 2.
+    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==947 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
@@ -144,7 +144,7 @@ try:
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
     assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardHandleUIKitChecks TPCardCornerChecks TPMiniPortChecks'.split()],phases
-    assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==134 and r['cardGestureChecks']==466,r
+    assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==136 and r['cardGestureChecks']==466,r
     assert r['ringShortcutFixture'] is True
     assert r['mountedHandles']==['active','editing','restored']
     assert type(r['TPGesturePortChecks']) is int and r['TPGesturePortChecks']==81 and lines.count('TWINPANE_TPGesturePortChecks_PASS count=81')==1, 'TPGesturePortChecks'
@@ -154,7 +154,7 @@ try:
     for marker in ('TWINPANE_RING_ADMISSION_PASS checks=64 systemTouch=false',
                    'TWINPANE_CLOSED_EDITOR_RING_PASS visibleBeforeUp=true partialSource=true shortcuts=2 systemTouch=false',
                    'TWINPANE_BORROWED_WINDOW_PASS rootPreserved=true restoredApps=2 transparentCenter=true localVisibleBeforeUp=true privateWindow=false',
-                   'TWINPANE_EDGE_RANGES_PASS count=134 systemTouch=false',
+                   'TWINPANE_EDGE_RANGES_PASS count=136 systemTouch=false',
                    'TWINPANE_RING_SHORTCUT_PASS catalog=fixture dispatch=fixture systemLaunch=false',
                    'TWINPANE_CARD_GESTURES_PASS count=466 realScene=false'):
         assert lines.count(marker)==1,marker

@@ -24,6 +24,7 @@ CARD_RENDERER = (STAGE / "source/TPCardRenderer.swift").read_text()
 GESTURE_CONTRACT = (STAGE / "source/TPGestureContract.swift").read_text()
 GESTURE_CONTRACT = (STAGE / "source/TPGestureContract.swift").read_text()
 CARD_CONTROLLER = (STAGE / "source/TPCardViewController.swift").read_text()
+EDGE_EDITOR = (STAGE / "ui/TPSettingsRoot.swift").read_text()
 STATE_LINK_SCRIPT = (STAGE / "compile-state-link-only.sh").read_text()
 RUN_STATE_SCRIPT = (STAGE / "run-state-tests.sh").read_text()
 
@@ -117,6 +118,11 @@ assert 'window.insertSubview(stack.view, at: 0)' in WINDOW_HOST and 'if embedded
 assert 'bar.windowScene === scene' in WINDOW_HOST and 'bars.count == 1' in WINDOW_HOST and '"StatusBarGroup"' in WINDOW_HOST
 assert 'makeKeyAndVisible' not in WINDOW_HOST and 'keyWindow' not in WINDOW_HOST
 assert 'input.handleRects.contains(where: { $0.contains(point) }) { return false }' in WINDOW_HOST
+edge_gesture = EDGE_EDITOR.split('private func gesture(right: Bool, moving: Bool)', 1)[1].split('static func frame(', 1)[0]
+edge_end = edge_gesture.split('.onEnded { value in', 1)[1].split('\n            }', 1)[0]
+assert 'guard let edit = drag' not in edge_end and 'guard let edit = commitDrag' in edge_end, 'Final commit must use its own gesture identity, not transient preview state'
+assert 'commitDrag = current' in edge_gesture
+assert 'Self.adjusted(' in edge_end and 'translation: value.translation' in edge_end
 # Original ordinary content: exact Scene clientSettings.layers -> contextID
 # filter -> _UIContextLayerHostView(same layer pointer) -> same host UIView array.
 assert 'clientSettings' in SCENE_HOST and 'layers' in SCENE_HOST

@@ -221,6 +221,24 @@ enum TPEdgeRangeChecks {
                 translation: CGSize(width: 0, height: -1600), widthRange: 12...88)
             try check(upper.center == 0.25 && upper.length == 1.5, "Unexpected symmetric length cap")
         }
+        let commitFile = FileManager.default.temporaryDirectory.appendingPathComponent("edge-commit-\(UUID()).json")
+        let commitStore = try TPSettingsStore(preferences: defaults, applications: [], headerApplicationIDs: [], preferencesURL: commitFile)
+        let finalValue = TPEdgeRangeBar.adjusted(center: defaults.edgeRegions.leftPositionFraction,
+            length: defaults.edgeRegions.leftLengthFraction, width: defaults.edgeRegions.width, right: false,
+            direction: 1, canvas: canvas, moving: true, first: .zero,
+            translation: CGSize(width: 0, height: -240), widthRange: 8...64)
+        try check(abs(finalValue.center - 0.6) < 1e-12 && finalValue.length == 0.2,
+                  "Final DragGesture translation did not move the bottom grip to center")
+        try commitStore.apply(.setOption(id: id,
+            value: .edgeRange(right: false, center: finalValue.center, length: finalValue.length)))
+        let commitReadback = try TPSettingsStore(preferences: defaults, applications: [],
+            headerApplicationIDs: [], preferencesURL: commitFile)
+        let committedRect = commitReadback.preferences.edgeRegions.rectangles(
+            longSide: 800, shortSide: 400, direction: 1, side: .left)[0]
+        try check(abs(commitReadback.preferences.edgeRegions.leftPositionFraction - 0.6) < 1e-12 &&
+                  commitReadback.preferences.edgeRegions.leftLengthFraction == 0.2 &&
+                  abs(Double(committedRect.minY) - 400) < 1e-9,
+                  "Committed edge range reverted to its bottom default after reopening")
         try store.apply(.setOption(id: id, value: .resetEdgeRanges))
         try hit(15, 730, true)
         try hit(15, 200, false)
