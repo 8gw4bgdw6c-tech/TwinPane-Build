@@ -123,9 +123,16 @@ edge_end = edge_gesture.split('.onEnded { value in', 1)[1].split('\n            
 assert 'guard let edit = drag' not in edge_end and 'guard let edit = commitDrag' in edge_end, 'Final commit must use its own gesture identity, not transient preview state'
 assert 'commitDrag = current' in edge_gesture
 assert 'Self.adjusted(' in edge_end and 'translation: value.translation' in edge_end
-# Original ordinary content: exact Scene clientSettings.layers -> contextID
-# filter -> _UIContextLayerHostView(same layer pointer) -> same host UIView array.
-assert 'clientSettings' in SCENE_HOST and 'layers' in SCENE_HOST
+# The system maps clientSettings.layers to ordered FBSceneLayer objects before notifying.
+layer_reader = SCENE_HOST.split('- (BOOL)sampleOriginalLayersForScene:(id)scene error:(NSError **)error {', 1)[1].split('\n}', 1)[0]
+assert '[(id<TPSceneHostSceneAPI>)scene layerManager]' in layer_reader and '[manager scene] != scene' in layer_reader
+assert 'id layers = [manager layers];' in layer_reader and 'NSOrderedSet.class' in layer_reader and 'NSArray.class' in layer_reader
+assert 'for (id layer in layers)' in layer_reader and 'if (!TPHostIsKindOfClass(layer, layerClass)) {' in layer_reader
+assert 'UIAlertController' not in WINDOW_HOST and 'stack.present(' not in WINDOW_HOST
+assert WINDOW_HOST.count('owner.settingsPresenter == nil, owner.launchAlert == nil') == 3
+notice = WINDOW_HOST.split('private func showLaunchFailure(', 1)[1].split('private func clearLaunchAlert', 1)[0]
+assert 'label.isUserInteractionEnabled = false' in notice and 'launchAlert =' not in notice and 'label?.removeFromSuperview()' in notice
+assert 'window.hitTest(center, with: nil) === button' in WINDOW_HOST and 'target === owner.launchAlert && target.superview === window' in WINDOW_HOST
 assert 'homeSwipe(location:drag.location,' in CARD_RENDERER
 assert 'predictedEnd:drag.predictedEndLocation' in CARD_RENDERER
 assert 'homeSwipe(from:' not in CARD_RENDERER + GESTURE_CONTRACT
