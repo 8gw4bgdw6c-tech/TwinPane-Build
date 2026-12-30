@@ -65,7 +65,7 @@
     "source/TPRuntimeRingRootView.swift": "82f1bae7e976a1742720fc81c8c2e74146d60c26bea452d8fc22b00b318c4f87",
     "source/TPRuntimeSettingsEntry.swift": "f19b72d53060cff1b7c3e7ace8b16b9357ece17bc60c685198e00f32d9d421fa",
     "source/TPRuntimeSettingsPresentationController.swift": "4dafa38238743825574f0920d90e672459dd162c89fffd0dd1426aa71e692163",
-    "source/TPRuntimeWindowHost.swift": "d78e504abcaab1d8d583faad4afa59e7b439ac1580fe2feead66af8670372f70",
+    "source/TPRuntimeWindowHost.swift": "723116013a508b8838e3ae65963fdb451f4e4723712b26c6b4860fe3b2055122",
     "source/TPSceneBindingCompileChecks.swift": "fcd9434d64b92cccb8d2399d7828244b1c824007e1bbff666a7e4894bcb541ba",
     "source/TPSceneGeometry.swift": "19601b938dc78ac6cdd89bedbea3b20c175f614e968856fb1f0ca7a429c55173",
     "source/TPShortcutAdjustment.swift": "c716ea6bc50585250d035de2c2288ec533e044932f1b6da0ba8b814c098a55f6",
@@ -124,5 +124,5 @@
     "ui/Tests/TPShortcutSearchChecks.swift": "b8bbbfe8f06a58c8a2d41c0ea084c02bf248e2cc511349455b62dfcc600c7764",
     "ui/Tests/TPSystemShortcutChecks.swift": "e70b75fe4396e05c41e9c6fc7c6b75f20721132e7f8ff2f8b6ce4bd9c6ca6daa"
   },
-  "stage_seal_sha256": "b0dc9a63301d3d1bad92f2cdd857ddb685118b868f88379382b3f06b8775ad18"
+  "stage_seal_sha256": "83ddf36556b7a7ccc251f8fdc01b157e460d157f4c92e94629deafbe92c43247"
 }
