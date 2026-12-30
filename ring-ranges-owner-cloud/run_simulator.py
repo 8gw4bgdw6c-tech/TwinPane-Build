@@ -30,7 +30,7 @@ def run_touch_suite():
         '--project', str(ui_project/'TPTriggerEditor.xcodeproj'), '--output', str(ui_results),
         '--destination-id', udid, '--execute'], timeout=2100)
     ui_result = json.loads((ui_results/'RESULT.json').read_text())
-    assert ui_result['status'] == 'FIVE_REAL_XCUITESTS_PASSED_NOT_DEVICE_ACCEPTANCE', ui_result
+    assert ui_result['status'] == 'SIX_REAL_XCUITESTS_PASSED_NOT_DEVICE_ACCEPTANCE', ui_result
     result['edge_ui'] = ui_result
 
 result={'status':'SIMULATOR_NOT_RUN','product_signing':False,'device_access':False}
@@ -181,7 +181,7 @@ try:
     assert lines.count('TWINPANE_KEYBOARD_ROUTE_PASS checks=20 actualUIKit=true realPair=false realKeyboard=false') == 1
     assert lines.count('TWINPANE_MIXED_SHORTCUT_PASS checks=28')==1
     assert lines.count('TWINPANE_TOOL_SEARCH_PASS checks=12')==1
-    assert lines.count('TWINPANE_CATALOGUE_PASS released=23 denied=14 realActions=false')==1
+    assert lines.count('TWINPANE_CATALOGUE_PASS released=24 denied=13 realActions=false')==1
     shortcut_checks = [re.fullmatch(r'TWINPANE_SYSTEM_SHORTCUT_SOURCE_CHECKS checks=(\d+) systemValuesWritten=false', line)
                        for line in lines if line.startswith('TWINPANE_SYSTEM_SHORTCUT_SOURCE_CHECKS ')]
     assert len(shortcut_checks) == 1 and shortcut_checks[0] and int(shortcut_checks[0].group(1)) > 0, shortcut_checks

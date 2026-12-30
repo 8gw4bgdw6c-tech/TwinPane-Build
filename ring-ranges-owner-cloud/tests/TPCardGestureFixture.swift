@@ -45,9 +45,23 @@ final class TPCardGestureFixture: UIViewController {
         telemetry.frame = CGRect(x: 8, y: view.bounds.height - 100, width: view.bounds.width - 16, height: 90)
     }
 
+    private var mountAttempted = false
+    private weak var handle: TPRingEdgeHandleView?
+    private var testsHandle: Bool { ProcessInfo.processInfo.environment["TP_CARD_HANDLE"] == "1" }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        guard card == nil else { return }
+        if testsHandle, let scene = view.window?.windowScene, scene.activationState != .foregroundActive {
+            NotificationCenter.default.addObserver(self, selector: #selector(mountWhenActive),
+                name: UIScene.didActivateNotification, object: scene)
+            return
+        }
+        mountWhenActive()
+    }
+
+    @objc private func mountWhenActive() {
+        guard !mountAttempted else { return }
+        mountAttempted = true
         do {
             try mount()
             timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -75,11 +89,31 @@ final class TPCardGestureFixture: UIViewController {
     }
 
     private func mount() throws {
-        let prefs = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 17,
-            customDampingEnabled: false, damping: 1.1, fourEdges: true, leftCornerEnabled: true)
-        let store = try TPSettingsStore(preferences: prefs, applications: [], headerApplicationIDs: [])
+        let store: TPSettingsStore
+        let destination: TPWindowStackController
+        if testsHandle {
+            guard let space = view.window?.windowScene else { throw TPConfigurationError.invalid("missing test Scene") }
+            try TPRuntimeWindowHost.bindActiveScene(space, statusBarClass: nil)
+            let roots = space.windows.compactMap { $0.rootViewController as? TPWindowStackController }
+            guard roots.count == 1, let live = roots.first,
+                  let mounted = try TPRuntimeWindowHost.mountedRingSettings(),
+                  let ring = live.children.compactMap({ $0 as? TPRuntimeRingController }).first,
+                  let root = ring.view as? TPRuntimeRingRootView, let edge = root.edgeHandles,
+                  edge.window === live.view.window, mounted.preferences.singleTapMinimize else {
+                throw TPConfigurationError.invalid("expected the mounted, single-tap runtime and its own edge")
+            }
+            handle = edge
+            store = mounted
+            destination = live
+        } else {
+            let local = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 17,
+                customDampingEnabled: false, damping: 1.1, fourEdges: true, leftCornerEnabled: true)
+            store = try TPSettingsStore(preferences: local, applications: [], headerApplicationIDs: [])
+            destination = stack
+        }
+        let prefs = store.preferences
         settings = store
-        let bounds = stack.view.bounds
+        let bounds = destination.view.bounds
         let radius = Double(ProcessInfo.processInfo.environment["TP_CARD_RADIUS"] ?? "36") ?? 36
         let owner: TPCardViewController
         if ProcessInfo.processInfo.environment["TP_CARD_SCENE"] == "1" {
@@ -112,14 +146,14 @@ final class TPCardGestureFixture: UIViewController {
                 "initialWidth": Double(width), "initialHeight": Double(height),
                 "cornerRadius": radius, "gestureWidth": 28.0, "minimumScale": 0.3, "maximumScale": 1.0,
                 "springDamping": 1.1, "fourEdges": true, "splitCorners": true,
-                "singleTapMinimize": false, "hapticEnabled": false, "ratioToggleEnabled": false
+                "singleTapMinimize": prefs.singleTapMinimize, "hapticEnabled": false, "ratioToggleEnabled": false
             ]
             let content = applicationContent(size: reference)
             owner = try TPCardViewController(contentView: content, configuration: config)
             native = content
         }
         owner.observeDamping(from: store)
-        try stack.addCard(owner)
+        try destination.addCard(owner)
         card = owner
         sample()
     }
@@ -136,14 +170,22 @@ final class TPCardGestureFixture: UIViewController {
     private func sample() {
         guard let card else { return }
         let f: CGRect
-        if let native, let wrapper = native.superview as? TPNativeCanvasView {
-            f = wrapper.convert(wrapper.bounds, to: view)
+        if let native, let wrapper = native.superview as? TPNativeCanvasView,
+           let canvas = card.parent?.viewIfLoaded, wrapper.window === canvas.window {
+            f = wrapper.convert(wrapper.bounds, to: canvas)
         } else { f = .zero }
         telemetry.text = String(format: "x=%.3f;y=%.3f;w=%.3f;h=%.3f;mini=%d;retired=%d;click=%d;scroll=%.3f;full=%ld;four=%d",
             Double(f.minX), Double(f.minY), Double(f.width), Double(f.height),
             card.isWindowMiniaturized ? 1 : 0, card.isRetired ? 1 : 0, clicks,
             Double(scroller?.contentOffset.y ?? 0), sceneFixture?.fullscreenRequests ?? 0,
-            settings?.preferences.fourEdges == true ? 1 : 0)
+            settings?.preferences.fourEdges == true ? 1 : 0) + ";" + card.checkedRelease
+        if let handle, let live = card.parent as? TPWindowStackController, let root = card.viewIfLoaded,
+           let right = handle.input.handleRects.first(where: { $0.midX > handle.bounds.midX }) {
+            let same = root.window === handle.window && root.superview === live.view &&
+                live.ringWindowSnapshot().map(\.id) == [card.floatingID] && native?.isDescendant(of: root) == true
+            let off = root.hitTest(CGPoint(x: root.bounds.midX, y: root.bounds.midY), with: nil) == nil
+            telemetry.text?.append(";gripX=\(right.midX);gripY=\(right.midY);same=\(same ? 1 : 0);withdrawn=\(card.floatingWithdrawn ? 1 : 0);inputOff=\(off ? 1 : 0);\(handle.input.handleProbe)")
+        }
     }
 
     deinit { timer?.invalidate() }

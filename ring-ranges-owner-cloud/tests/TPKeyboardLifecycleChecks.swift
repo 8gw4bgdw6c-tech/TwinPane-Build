@@ -56,6 +56,20 @@ enum TPKeyboardLifecycleChecks {
         try check(s.effectiveNative && !s.requestedNative && s.hiddenRequest == s.serial, "reverse direction waits for its own Hide")
         s.invalidate()
         try check(s.pending && !s.permitsSwitch && s.hiddenRequest == nil, "geometry or owner loss revokes admission")
+        // Same sender, geometry revoked before delivery or during the tree read.
+        for before in [true, false] {
+            s.willShow(); s.sawExactLayer(); s.willHide(owner: owner)
+            if before { s.invalidate() }
+            let old = s.takeDidHide(owner: owner)
+            guard !s.didHideNotice, (old == nil) == before else { throw Failure.assertion("delivery is not proof") }
+            if !before { s.invalidate() }
+            s.willShow(); s.sawExactLayer(); s.willHide(owner: owner)
+            s.acceptDidHide(old); s.observeLayer(present: false)
+            guard !s.permitsSwitch else { throw Failure.assertion("stale delivery admitted") }
+            s.didHide(owner: owner); s.observeLayer(present: false)
+            guard s.hiddenRequest == s.serial else { throw Failure.assertion("delivered cancellation blocked successor") }
+        }
+
         let a = TPNativeCanvasView(referenceSize: CGSize(width: 131, height: 250), cornerRadius: 9)
         let b = TPNativeCanvasView(referenceSize: a.bounds.size, cornerRadius: 9)
         let content = TPCardContent(UIView())

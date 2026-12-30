@@ -16,6 +16,7 @@ base=['xcodebuild','-project',str(project),'-scheme','TPTriggerEditor','-configu
       '-only-testing:TPTriggerEditorUITests/TPOuterCardUITests/testNativePassThroughAndConsecutiveOuterGestures',
       '-only-testing:TPTriggerEditorUITests/TPOuterCardUITests/testFourCornersAndEdgeLongPressScale',
       '-only-testing:TPTriggerEditorUITests/TPOuterCardUITests/testHomeMinimizeRestoreThenClose',
+      '-only-testing:TPTriggerEditorUITests/TPOuterCardUITests/testHandleFlickClosesRestoresAndRecallsHome',
       '-only-testing:TPTriggerEditorUITests/TPOuterCardUITests/testHomeFullscreenUsesExactSceneReply',
       'CODE_SIGNING_ALLOWED=NO','test']
 if not a.execute:
@@ -66,10 +67,10 @@ try:
     run('xcodebuild-test',base,1800)
     if not (out/'EdgeUI.xcresult').is_dir(): raise RuntimeError('xcodebuild returned success without result bundle')
     summary=json.loads(run('xcresult-summary',['xcrun','xcresulttool','get','test-results','summary','--path',str(out/'EdgeUI.xcresult')]))
-    expected={'totalTestCount':5,'passedTests':5,'failedTests':0,'skippedTests':0}
+    expected={'totalTestCount':6,'passedTests':6,'failedTests':0,'skippedTests':0}
     if any(summary.get(key)!=value for key,value in expected.items()):
-        raise RuntimeError('Expected exactly five executed, passing, non-skipped UI tests; summary schema/count mismatch')
-    status='FIVE_REAL_XCUITESTS_PASSED_NOT_DEVICE_ACCEPTANCE';code=0
+        raise RuntimeError('Expected exactly six executed, passing, non-skipped UI tests; summary schema/count mismatch')
+    status='SIX_REAL_XCUITESTS_PASSED_NOT_DEVICE_ACCEPTANCE';code=0
 except Exception as error:
     status='FAILED_OR_BLOCKED_NO_AUTO_RETRY';failure=repr(error)
 finally:

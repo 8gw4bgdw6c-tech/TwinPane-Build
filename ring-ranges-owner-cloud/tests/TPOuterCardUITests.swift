@@ -3,9 +3,10 @@ import XCTest
 // Actual XCUIApplication input. Never call receiveGesture/resetGestureState,
 // recognizer targets, checkHomeFullscreen or model action methods from these tests.
 final class TPOuterCardUITests: XCTestCase {
-    private func launch(scene: Bool = false, radius: Int = 36) -> XCUIApplication {
+    private func launch(scene: Bool = false, radius: Int = 36, handle: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchEnvironment = ["TP_CARD_UI_FIXTURE": "1", "TP_CARD_SCENE": scene ? "1" : "0", "TP_CARD_RADIUS": "\(radius)"]
+        app.launchEnvironment = ["TP_CARD_UI_FIXTURE": "1", "TP_CARD_SCENE": scene ? "1" : "0",
+                                 "TP_CARD_HANDLE": handle ? "1" : "0", "TP_CARD_RADIUS": "\(radius)"]
         app.launch()
         XCTAssertTrue(app.staticTexts["tp.card.fixture.state"].waitForExistence(timeout: 10))
         wait(app) { $0["w", default: 0] > 100 }
@@ -19,7 +20,11 @@ final class TPOuterCardUITests: XCTestCase {
         })
     }
     private func wait(_ app: XCUIApplication, _ predicate: @escaping ([String: Double]) -> Bool) {
-        expectation(for: NSPredicate { _, _ in predicate(self.state(app)) }, evaluatedWith: app)
+        expectation(for: NSPredicate { _, _ in
+            let sample = self.state(app)
+            print("TWINPANE_XCUI_SAMPLE \(sample)")
+            return predicate(sample)
+        }, evaluatedWith: app)
         waitForExpectations(timeout: 8)
     }
     private func frame(_ app: XCUIApplication) -> CGRect {
@@ -94,17 +99,49 @@ final class TPOuterCardUITests: XCTestCase {
         let app = launch()
         let f = frame(app)
         let home = coordinate(app, CGPoint(x: f.midX, y: f.maxY + 14))
-        home.doubleTap()
-        wait(app) { $0["mini"] == 1 }
+        home.tap()
+        let right = Double(app.frame.maxX)
+        wait(app) { sample in
+            guard sample["mini"] == 1, let x = sample["x"], let w = sample["w"], let h = sample["h"] else { return false }
+            return abs(x + w - right) <= 1 && abs(w - 54) <= 1 && abs(h - 75.6) <= 1
+        }
         let mini = frame(app)
+        XCTAssertEqual(mini.maxX, app.frame.maxX, accuracy: 1)
+        XCTAssertEqual(mini.width, 300 * 0.18, accuracy: 1)
+        XCTAssertEqual(mini.height, 420 * 0.18, accuracy: 1)
         drag(app, CGPoint(x: mini.midX, y: mini.midY), CGVector(dx: 0, dy: -25))
         wait(app) { abs($0["y", default: 0] - Double(mini.minY)) > 4 }
         let moved = frame(app)
         coordinate(app, CGPoint(x: moved.midX, y: moved.midY)).tap()
-        wait(app) { $0["mini"] == 0 }
+        wait(app) { $0["mini"] == 0 && abs($0["w", default: 0] - Double(f.width)) < 1 &&
+            abs($0["y", default: 0] - Double(f.minY)) < 1 }
         let normal = frame(app)
         drag(app, CGPoint(x: normal.midX, y: normal.maxY + 14), CGVector(dx: 0, dy: -170), speed: .fast)
         wait(app) { $0["retired"] == 1 }
+        app.terminate()
+    }
+
+    func testHandleFlickClosesRestoresAndRecallsHome() {
+        continueAfterFailure = false
+        let app = launch(scene: true, handle: true)
+        let original = frame(app)
+        let initial = state(app)
+        guard let x = initial["gripX"], let y = initial["gripY"], x > Double(app.frame.midX) else {
+            XCTFail("Missing real right handle: \(initial)"); return
+        }
+        let edge = CGPoint(x: x, y: y)
+        for hidden in [true, false] {
+            drag(app, edge, CGVector(dx: -84, dy: 0), hold: 0.02, speed: .fast)
+            wait(app) { $0["withdrawn"] == (hidden ? 1 : 0) && $0["retired"] == 0 && $0["same"] == 1 &&
+                $0["inputOff"] == (hidden ? 1 : 0) && $0["full"] == 0 }
+        }
+        wait(app) { abs($0["w", default: 0] - Double(original.width)) < 1 }
+        let restored = frame(app)
+        drag(app, CGPoint(x: restored.midX, y: restored.maxY + 14), CGVector(dx: 0, dy: -170), speed: .fast)
+        wait(app) { $0["withdrawn"] == 1 && $0["inputOff"] == 1 && $0["retired"] == 0 }
+        drag(app, edge, CGVector(dx: -84, dy: 0), hold: 0.02, speed: .fast)
+        wait(app) { $0["withdrawn"] == 0 && $0["retired"] == 0 && $0["same"] == 1 && $0["inputOff"] == 0 &&
+            abs($0["w", default: 0] - Double(original.width)) < 1 && $0["full"] == 0 }
         app.terminate()
     }
 

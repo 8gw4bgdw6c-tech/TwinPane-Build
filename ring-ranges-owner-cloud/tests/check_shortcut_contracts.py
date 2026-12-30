@@ -335,6 +335,7 @@ expected_changed |= {
     "source/TPRuntimeWindowHost.swift", "source/TPRuntimeFirstLaunch.swift", "source/TPCardViewController.swift",
     "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPSettingsModelMain.swift", "ui/Tests/TPCardContentChecks.swift"}
 expected_changed.add('source/TwinPaneRingDragGesture.swift')
+expected_changed.add('ui/Tests/TPHomeTapChecks.swift')  # One tap by default; explicit legacy two-tap fixture.
 assert set(changed) == expected_changed, ("unexpected production change", sorted(set(changed)-expected_changed), sorted(expected_changed-set(changed)))
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())

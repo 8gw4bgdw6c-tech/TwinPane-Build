@@ -536,14 +536,21 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     func waiting() -> TPRuntimeFirstLaunch? {
         TPRuntimeFirstLaunch.waitingLaunch(for: id, settings: settings)
     }
+    var failedRelease = "none"
+    // Keep the same short circuit; hitTest synchronizes the canvas, so never replay it for tracing.
+    func clause(_ ok: Bool, _ key: String) -> Bool {
+        if !ok { failedRelease = key }
+        return ok
+    }
     func released() -> Bool {
-        canvas.window === window && ringRoot.superview === canvas && handle.superview === ringRoot &&
-            ringRoot.edgeHandles === handle &&
-            canvas.subviews.allSatisfy({ $0.accessibilityIdentifier != "TwinPane.cancelWait" &&
-                $0.accessibilityIdentifier != "TwinPane.launchLayers" }) &&
-            waiting() == nil && window.hitTest(point, with: nil) === handle &&
-            window.hitTest(outside, with: nil) === previous && window.hitTest(middle, with: nil) === center &&
-            window.rootViewController?.presentedViewController == nil
+        clause(canvas.window === window, "canvasWindow") && clause(ringRoot.superview === canvas, "ringParent") &&
+            clause(handle.superview === ringRoot, "handleParent") && clause(ringRoot.edgeHandles === handle, "handleIdentity") &&
+            clause(canvas.subviews.allSatisfy({ $0.accessibilityIdentifier != "TwinPane.cancelWait" &&
+                $0.accessibilityIdentifier != "TwinPane.launchLayers" }), "feedbackResidue") &&
+            clause(waiting() == nil, "pending") && clause(window.hitTest(point, with: nil) === handle, "edgeHit") &&
+            clause(window.hitTest(outside, with: nil) === previous, "outsideHit") &&
+            clause(window.hitTest(middle, with: nil) === center, "centerHit") &&
+            clause(window.rootViewController?.presentedViewController == nil, "modal")
     }
     let cancelPoint = CGPoint(x: window.bounds.midX, y: window.safeAreaInsets.top + 36)
     let underCancel = window.hitTest(cancelPoint, with: nil)
@@ -808,6 +815,8 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     }
     let inactive = TPWaitingSceneFixture()
     let underlay = UIView()
+    let originalSceneID = window.windowScene.map { ObjectIdentifier($0) }
+    let fixtureStartNS = DispatchTime.now().uptimeNanoseconds
     let started = ProcessInfo.processInfo.systemUptime
     let orphan = try TPRuntimeFirstLaunch.beginFeedbackFixture(id, settings: settings,
         layout: layout, current: { true }, layers: { _ in [underlay] })
@@ -822,11 +831,27 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
               window.hitTest(sample, with: nil) === below else {
             throw RingOwnedChecks.Failure.assertion("Expired failure required a tap or cancelled another wait")
         }
-        await afterMain(max(0, 10.35 - (ProcessInfo.processInfo.systemUptime - started)))
+        let armNS = DispatchTime.now().uptimeNanoseconds
+        let remaining = max(0, 10.35 - (ProcessInfo.processInfo.systemUptime - started))
+        await afterMain(remaining)
+        let wakeNS = DispatchTime.now().uptimeNanoseconds
         await afterMain()
-        guard released(), unclicked.superview == nil, orphan.waitingCompletion == nil,
-              inactive.removals == 1, inactive.observer == nil, underlay.window == nil,
-              notice()?.text?.contains("未及时取得应用窗口，已停止打开") == true, notice()?.isUserInteractionEnabled == false else {
+        let sampleNS = DispatchTime.now().uptimeNanoseconds
+        guard released(), clause(unclicked.superview == nil, "button"), clause(orphan.waitingCompletion == nil, "completion"),
+              clause(inactive.removals == 1, "removals"), clause(inactive.observer == nil, "observer"),
+              clause(underlay.window == nil, "underlay"),
+              clause(notice()?.text?.contains("未及时取得应用窗口，已停止打开") == true, "noticeText"),
+              clause(notice()?.isUserInteractionEnabled == false, "noticePassive") else {
+            let endNS = DispatchTime.now().uptimeNanoseconds
+            let uptime = ProcessInfo.processInfo.systemUptime - started
+            let sceneID = window.windowScene.map { ObjectIdentifier($0) }
+            let windows = window.windowScene?.windows ?? []
+            let noticeWindows = windows.filter { candidate in
+                candidate.subviews.contains { $0.accessibilityIdentifier == "TwinPane.launchError" }
+            }
+            print("TWINPANE_NO_TAP sample failed=\(failedRelease) ticket=\(ObjectIdentifier(orphan)) startNS=\(fixtureStartNS) armNS=\(armNS) remaining=\(remaining) wakeNS=\(wakeNS) sampleNS=\(sampleNS) endNS=\(endNS) uptime=\(uptime)")
+            print("TWINPANE_NO_TAP state pending=\(waiting() === orphan) completion=\(orphan.waitingCompletion != nil) removals=\(inactive.removals) observer=\(inactive.observer != nil) button=\(viewID(unclicked.superview)) layers=\(viewID(underlay.window))")
+            print("TWINPANE_NO_TAP host window=\(viewID(window)) sameScene=\(sceneID == originalSceneID) active=\(window.windowScene?.activationState == .foregroundActive) hidden=\(window.isHidden) canvas=\(viewID(canvas.window)) handles=\(viewID(handle.window)) stacks=\(windows.filter { $0.rootViewController is TPWindowStackController }.count) notice=\(viewID(notice())) noticeWindows=\(noticeWindows.map { viewID($0) })")
             throw RingOwnedChecks.Failure.assertion("Unclicked wait did not expire and release the edge")
         }
         let retry = try reserve()

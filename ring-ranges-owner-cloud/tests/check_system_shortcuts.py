@@ -16,7 +16,10 @@ store=text('ui/TPSettingsStore.swift')
 consumer=text('source/TwinPaneRingState.swift')
 editor=text('ui/TPConnectedSettings.swift')
 checks = {
-    'catalogue-and-supported': len(identifiers)==len(set(identifiers.values()))==37 and identifiers.keys()==routes.keys() and sum(r!='nil' for r in routes.values())==23,
+    'catalogue-and-supported': len(identifiers)==len(set(identifiers.values()))==37 and identifiers.keys()==routes.keys() and sum(r!='nil' for r in routes.values())==24 and sum(r!='nil' and k!='record' for k,r in routes.items())==23,
+    'recording-selected-confirmation': routes['record']=='.recording' and identifiers['record']=='system-tool:screen-recording' and 'guard approved, authorized' in host and 'try owner.recording.submit(' in host and 'owner.closeShortcutPanel(mounted)' in host and '.recordingControls' not in host,
+    'recording-system-only': 'startSystemRecordingWithMicrophoneEnabled:handler:' in controls and 'stopSystemRecording:' in controls and 'uint8_t microphone = 0;' in controls and 'Read(state) != (start ? 0 : 1) || !gate()' in controls and 'startCapture' not in controls and 'controlCenter.rawValue' not in catalogue,
+    'recording-has-bound-state': 'self.pending == ticket' in catalogue and 'startedHere && active == 1 && captured' in catalogue and 'TPRecordingShortcut.icons(' in text('source/TwinPaneOwnedRingView.swift'),
     'toggle-and-order': 'TPShortcutEditor(store: store)' in text('ui/TPSettingsRoot.swift') and '.moveSystemShortcut(action, to: target, revision: revision)' in editor and 'slots.insert(.systemShortcut(action), at: target)' in store,
     'inactive-rejected': 'guard action.isSupported else' in store and 'systemShortcuts.allSatisfy(\\.isSupported)' in text('source/TPWindowPreferences.swift') and 'TPSystemShortcut(rawValue: $0), action.isSupported' in text('source/TPOriginalPreferences.swift'),
     'mixed-ring-live': 'shortcutSlots(apps: apps, tools: tools)' in consumer and 'windows.map(TPRingItem.window) + shortcuts' in consumer and 'shortcutOccupants != occupied' in consumer,
