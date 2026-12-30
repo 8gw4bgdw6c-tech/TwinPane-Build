@@ -1,6 +1,6 @@
 {
   "CLOUD57_BASELINE_SHA256.json": "a24ba8468de1b361773f91d7a771e1deeb21025bf7ddb42d9d3dbfb48436e04e",
-  "CloudMain.swift": "6a71a8e67796698b11435751af8248fbb4bfb7136377a3c340451dc2dbfa9322",
+  "CloudMain.swift": "ccfc21bdc28a18582ed46fb1b03ade3d78adbd6d97c31442a7f47aa8ee17ef20",
   "build_cloud.py": "c4a055b767c824379ac307187030eb6584d38867c37b932449605742915dbbed",
   "run_simulator.py": "3e48da825a1468a07864676cfb35e321fd5c63c68035c5a8669b9f64b2a50fe4",
   "tests/TPAnimationUIKitChecks.swift": "ec57d476830b98e53674204cfc1c2c89fd59cfb16416b0b30e1fb1843be6a4d9",

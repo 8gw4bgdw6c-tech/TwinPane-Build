@@ -341,6 +341,10 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
                             participantActive: true) else {
         throw RingOwnedChecks.Failure.assertion("No Fluid admission after a Grabber-first query")
     }
+    print("TWINPANE_CLOSED_EDITOR_RING_BEFORE_DOWN " +
+          "revision=\(store.snapshot.revision) " +
+          "headerIDs=\(store.snapshot.headerApplicationIDs) " +
+          "editing=\(store.isModifyingRing)")
     try input.receive(.down, recognizer: pan, touch: contact, state: .possible, participantActive: true)
     try input.receive(.move, recognizer: pan, touch: contact, state: .began, participantActive: true)
     for dx in [12, 110] {
@@ -348,6 +352,23 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
         pan.sample.x = rect.midX + pan.travel.x
         try input.receive(.move, recognizer: pan, touch: contact, state: .changed, participantActive: true)
     }
+    let observedVisible = ring.presentation.isVisible
+    let observedCanvas = pan.measuredIn === stack.view
+    let observedHeaderIDs = store.snapshot.headerApplicationIDs
+    let observedHeaderMatch = observedHeaderIDs == [secondID, firstID]
+    print("TWINPANE_CLOSED_EDITOR_RING_CONDITIONS " +
+          "visible=\(observedVisible) " +
+          "scale=\(ring.presentation.scale) " +
+          "measuredCanvas=\(observedCanvas) " +
+          "measuredPartial=\(pan.measuredIn === partial) " +
+          "measuredNil=\(pan.measuredIn == nil) " +
+          "headerMatch=\(observedHeaderMatch) " +
+          "headerIDs=\(observedHeaderIDs) " +
+          "revision=\(store.snapshot.revision) " +
+          "editing=\(store.isModifyingRing) " +
+          "ringExactWindow=\(ring.viewIfLoaded?.window === window) " +
+          "canvasExactWindow=\(stack.viewIfLoaded?.window === window) " +
+          "windowHidden=\(window.isHidden)")
     guard ring.presentation.isVisible, pan.measuredIn === stack.view, store.snapshot.headerApplicationIDs == [secondID, firstID] else {
         throw RingOwnedChecks.Failure.assertion("Mounted ring stayed hidden before release or used the partial input view")
     }
