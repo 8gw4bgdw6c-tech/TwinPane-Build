@@ -75,6 +75,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 try await renderCarriers(in: window, folder: documents)
                 print("TWINPANE_PHASE settings")
                 try await renderCarrierSettings(in: window, folder: documents)
+                let settingsVisualChecks = try await TPSettingsVisualChecks.run(in: window, folder: documents)
                 print("TWINPANE_PHASE application-shortcuts")
                 let shortcutChecks = try TPApplicationShortcutChecks.run()
                 print("TWINPANE_PHASE edge-ranges")
@@ -101,6 +102,9 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 print("TWINPANE_PHASE TPMiniPortChecks")
                 let countTPMiniPortChecks = try TPMiniPortChecks.run()
                 print("TWINPANE_TPMiniPortChecks_PASS count=\(countTPMiniPortChecks)")
+                print("TWINPANE_PHASE animation-lifecycle")
+                let animationLifecycle = try await checkAnimationLifecycle(in: window)
+                print("TWINPANE_ANIMATION_LIFECYCLE_PASS checks=8 realScene=false systemTouch=false physicalFrameRateValidated=false")
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "edgeRangeChecks": edgeCount, "cardGestureChecks": gestureCount,
                           "ringShortcutFixture": true,
@@ -109,12 +113,14 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                           "TPCardHandleUIKitChecks": countTPCardHandleUIKitChecks,
                           "TPCardCornerChecks": countTPCardCornerChecks,
                           "TPMiniPortChecks": countTPMiniPortChecks,
+                          "animationLifecycle": animationLifecycle,
                           "mainThread": self.onMainThread, "simulator": true,
                           "initialCompletionChecks": completionChecks,
                           "entryOwnerChecks": entryChecks,
                           "activeSceneBootstrapUIKitCheck": true,
                           "applicationShortcutChecks": shortcutChecks,
                           "settingsOpenCloseReopenUIKitCheck": true,
+                          "settingsVisualChecks": settingsVisualChecks,
                           "systemVersion": UIDevice.current.systemVersion,
                           "bundleID": Bundle.main.bundleIdentifier!]
                 code = 0
@@ -371,9 +377,9 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
     try TPRuntimeWindowHost.retireActiveScene(scene)
     let borrowed = A31CarrierFixture(windowScene: scene)
     let original = UIViewController()
-    // A clear carrier background and one interactive status-bar control above
-    // the canvas. Go through UIWindow.hitTest; a direct canvas hit alone is not enough.
-    original.view.isUserInteractionEnabled = false
+    // An App-like full-screen interactive carrier root must not swallow the
+    // canvas strips. Keep the original root/control and verify empty pass-through.
+    original.view.isUserInteractionEnabled = true
     borrowed.rootViewController = original
     borrowed.frame = scene.screen.bounds
     borrowed.isHidden = false
@@ -384,7 +390,7 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
     try TPRuntimeWindowHost.bindActiveScene(scene, statusBarClass: A31CarrierFixture.self)
     borrowed.layoutIfNeeded()
     guard borrowed.rootViewController === original, borrowed.windowScene === scene, !borrowed.isHidden,
-          let canvas = borrowed.subviews.first as? TPWindowStackView,
+          let canvas = borrowed.subviews.first(where: { $0 is TPWindowStackView }) as? TPWindowStackView,
           canvas.hitTest(center, with: nil) == nil, borrowed.hitTest(center, with: nil) === originalCenter,
           borrowed.hitTest(CGPoint(x: 34, y: 27), with: nil) === indicator,
           let edge = borrowed.hitTest(stripPoint, with: nil) as? TPRingEdgeHandleView,
@@ -416,15 +422,52 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
     guard !mountedController.presentation.isVisible, !edge.input.trackingHandle else {
         throw RingOwnedChecks.Failure.assertion("Borrowed-window cancellation retained the live sequence")
     }
+    // Exercise the real host/window/hit-test code, but not physical UITouch or
+    // SpringBoard. The same portrait bottom point must survive carrier inversion.
+    let fixed = scene.screen.fixedCoordinateSpace
+    let physicalBottom = CGPoint(x: stripPoint.x, y: stripPoint.y)
+    let physicalTop = CGPoint(x: stripPoint.x, y: 24)
+    for angle in [CGFloat.zero, CGFloat.pi, CGFloat.zero] {
+        borrowed.transform = CGAffineTransform(rotationAngle: angle)
+        guard canvas.synchronizeDisplayBasis?() == true else {
+            throw RingOwnedChecks.Failure.assertion("Rigid carrier inversion was rejected")
+        }
+        borrowed.layoutIfNeeded()
+        let bottom = borrowed.convert(physicalBottom, from: fixed)
+        let top = borrowed.convert(physicalTop, from: fixed)
+        let physicalStart = canvas.convert(CGPoint(x: start.x, y: start.y), to: fixed)
+        guard abs(physicalStart.x - physicalBottom.x) < 0.001,
+              abs(physicalStart.y - physicalBottom.y) < 0.001,
+              borrowed.hitTest(bottom, with: nil) === edge,
+              borrowed.hitTest(top, with: nil) !== edge,
+              borrowed.rootViewController === original else {
+            throw RingOwnedChecks.Failure.assertion("Carrier inversion moved the portrait bottom strip")
+        }
+        restored.isModifyingRing = true
+        guard borrowed.hitTest(bottom, with: nil) !== edge else {
+            throw RingOwnedChecks.Failure.assertion("Editor admitted a normalized edge")
+        }
+        restored.isModifyingRing = false
+    }
+    borrowed.transform = CGAffineTransform(scaleX: 0.8, y: 0.8)
+    guard canvas.synchronizeDisplayBasis?() == false else {
+        throw RingOwnedChecks.Failure.assertion("Partial/scaled carrier was accepted")
+    }
+    borrowed.transform = .identity
+    guard canvas.synchronizeDisplayBasis?() == true else {
+        throw RingOwnedChecks.Failure.assertion("Restored carrier stayed disabled")
+    }
+    print("TWINPANE_CANVAS_BASIS_PASS upright=true inverted=true editorBlocked=true scaledRejected=true opaqueRoot=true systemTouch=false")
     try await checkLaunchRecovery(borrowed, restored, edge, stripPoint)
     try TPRuntimeWindowHost.retireActiveScene(scene)
-    guard !borrowed.subviews.contains(where: { $0.accessibilityIdentifier == "TwinPane.launchError" || $0.accessibilityIdentifier == "TwinPane.cancelWait" }),
+    guard !borrowed.subviews.contains(where: { $0.accessibilityIdentifier == "TwinPane.launchError" || $0.accessibilityIdentifier == "TwinPane.cancelWait" || $0.accessibilityIdentifier == "TwinPane.launchLayers" }),
           TPRuntimeFirstLaunch.waitingLaunch(for: "fixture.twinpane.recovery", settings: restored) == nil,
           canvas.superview == nil, !borrowed.isHidden, borrowed.windowScene === scene,
           borrowed.hitTest(stripPoint, with: nil) !== edge,
           borrowed.rootViewController === original else {
         throw RingOwnedChecks.Failure.assertion("Borrowed carrier was torn down with its content")
     }
+    print("TWINPANE_LAYERS_FIRST_PASS passive=true delayedCancel=true noModal=true fixtureLayers=true realScene=false")
     print("TWINPANE_OPEN_RECOVERY_PASS independent=true borrowed=true noTapTimeout=true realScene=false systemTouch=false")
     borrowed.isHidden = true
     borrowed.windowScene = nil
@@ -448,25 +491,48 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
         window.subviews.first(where: { $0.accessibilityIdentifier == "TwinPane.launchError" }) as? UILabel
     }
     func button() -> UIButton? {
-        window.subviews.first(where: { $0.accessibilityIdentifier == "TwinPane.cancelWait" }) as? UIButton
+        window.subviews.first(where: { $0 is TPWindowStackView })?.subviews.first(where: {
+            $0.accessibilityIdentifier == "TwinPane.cancelWait"
+        }) as? UIButton
+    }
+    func layers() -> UIView? {
+        window.subviews.first(where: { $0 is TPWindowStackView })?.subviews.first(where: {
+            $0.accessibilityIdentifier == "TwinPane.launchLayers"
+        })
     }
     func waiting() -> TPRuntimeFirstLaunch? {
         TPRuntimeFirstLaunch.waitingLaunch(for: id, settings: settings)
     }
     func released() -> Bool {
-        button() == nil && waiting() == nil && window.hitTest(point, with: nil) === handle &&
+        button() == nil && layers() == nil && waiting() == nil && window.hitTest(point, with: nil) === handle &&
             window.hitTest(outside, with: nil) === previous && window.hitTest(middle, with: nil) === center &&
             window.rootViewController?.presentedViewController == nil
     }
-    func start() throws -> (TPRuntimeFirstLaunch, UIButton) {
+    let cancelPoint = CGPoint(x: window.bounds.midX, y: window.safeAreaInsets.top + 36)
+    let underCancel = window.hitTest(cancelPoint, with: nil)
+    func reserve() throws -> TPRuntimeFirstLaunch {
         let ticket = try TPRuntimeFirstLaunch.beginFeedbackFixture(id, settings: settings)
+        guard waiting() === ticket, ticket.waitingCompletion != nil, button() == nil, layers() == nil,
+              window.hitTest(cancelPoint, with: nil) === underCancel, window.hitTest(point, with: nil) !== handle,
+              window.hitTest(outside, with: nil) === previous, window.hitTest(middle, with: nil) === center,
+              window.rootViewController?.presentedViewController == nil else {
+            throw RingOwnedChecks.Failure.assertion("The immediate gate must not add a hit surface")
+        }
+        return ticket
+    }
+    func revealed(_ ticket: TPRuntimeFirstLaunch) async throws -> UIButton {
+        await afterMain(0.60)
         guard let current = button(), current.frame.height >= 44, waiting() === ticket,
-              window.hitTest(CGPoint(x: current.frame.midX, y: current.frame.midY), with: nil) === current,
+              current.frame.height == current.frame.width, current.frame.width <= 52,
+              current.currentTitle == nil, current.currentImage != nil, current.accessibilityLabel == "取消打开浮窗",
+              current.layer.cornerRadius == current.frame.width / 2, current.isEnabled, !current.isHidden,
+              (current.superview?.subviews.filter({ $0.accessibilityIdentifier == "TwinPane.cancelWait" }).count ?? 0) == 1,
+              window.hitTest(current.convert(CGPoint(x: current.bounds.midX, y: current.bounds.midY), to: window), with: nil) === current,
               window.hitTest(point, with: nil) !== handle, window.hitTest(outside, with: nil) === previous,
               window.hitTest(middle, with: nil) === center, window.rootViewController?.presentedViewController == nil else {
             throw RingOwnedChecks.Failure.assertion("Missing exact cancel action, lost background hit or modal wait")
         }
-        return (ticket, current)
+        return current
     }
     func afterMain(_ seconds: Double = 0) async {
         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
@@ -474,6 +540,132 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
         }
     }
     guard released() else { throw RingOwnedChecks.Failure.assertion("Missing idle input before launch") }
+    let quick = try reserve()
+    do {
+        _ = try TPRuntimeFirstLaunch.beginFeedbackFixture(id + ".other", settings: settings)
+        throw RingOwnedChecks.Failure.assertion("Second wait admitted before reveal")
+    } catch TPConfigurationError.invalid(let reason) {
+        guard reason.contains("取消本次打开"), waiting() === quick,
+              TPRuntimeFirstLaunch.waitingLaunch(for: id + ".other", settings: settings) == nil else {
+            throw RingOwnedChecks.Failure.assertion("Collision stole the original reservation")
+        }
+    }
+    await afterMain(0.18)
+    guard button() == nil, waiting() === quick, window.hitTest(cancelPoint, with: nil) === underCancel else {
+        throw RingOwnedChecks.Failure.assertion("Early cancel control became visible or took a hit")
+    }
+    quick.cancelIfStillWaiting()
+    await afterMain(0.60)
+    guard released(), quick.waitingCompletion == nil, notice() == nil else {
+        throw RingOwnedChecks.Failure.assertion("Finished request resurrected delayed feedback")
+    }
+
+    // Drive the production observer, registration race, mounting and hand-off guards.
+    // Only the raw Scene and returned layer UIViews are test doubles.
+    let input = try TPRuntimeLaunchConfiguration.make(preferences: settings.preferences.forLaunch(of: id),
+        orientation: 1, screenBounds: window.screen.bounds, canvasBounds: window.bounds)
+    let layout = try TPWindowConfiguration(input)
+    let scene = TPWaitingSceneFixture()
+    let foreign = TPWaitingSceneFixture()
+    var currentConfiguration = true
+    var updates = 0
+    var candidates = [UIView]()
+    let preview = try TPRuntimeFirstLaunch.beginFeedbackFixture(id, settings: settings, layout: layout,
+        current: { currentConfiguration }, layers: { target in
+            guard target === scene else { throw RingOwnedChecks.Failure.assertion("Foreign Scene sampled") }
+            updates += 1
+            return candidates
+        })
+    try preview.observeReturnedScene(foreign, bundleIdentifier: id + ".wrong")
+    try preview.observeReturnedScene(scene, bundleIdentifier: id)
+    preview.fixtureLayerUpdate(foreign)
+    await afterMain()
+    guard waiting() === preview, scene.observer === preview, updates == 1, layers() == nil else {
+        throw RingOwnedChecks.Failure.assertion("Empty or foreign layers created a card")
+    }
+    let back = UIView(), front = UIView()
+    candidates = [back, front]
+    preview.fixtureLayerUpdate(scene)
+    await afterMain()
+    guard let panel = layers(), !panel.isUserInteractionEnabled,
+          abs(panel.frame.midX - layout.initialFrame.midX) < 0.01,
+          abs(panel.frame.midY - layout.initialFrame.midY) < 0.01,
+          abs(panel.frame.width - layout.initialFrame.width) < 0.01,
+          abs(panel.frame.height - layout.initialFrame.height) < 0.01,
+          back.bounds.size == layout.referenceSize, abs(back.frame.width - panel.bounds.width) < 0.01,
+          panel.accessibilityElementsHidden, panel.clipsToBounds, panel.subviews.count == 2,
+          panel.subviews.first === back, panel.subviews.last === front, back.window === window,
+          window.hitTest(middle, with: nil) === center, window.hitTest(outside, with: nil) === previous,
+          preview.card == nil, !scene.isActive, updates == 2 else {
+        throw RingOwnedChecks.Failure.assertion("Inactive ordered preview missing or taking input")
+    }
+    if let carrier, let canvas = panel.superview as? TPWindowStackView {
+        let cancel = try await revealed(preview)
+        let fixed = window.screen.fixedCoordinateSpace
+        let expectedCancel = cancel.center
+        // Transform only the test-owned carrier; production must never rotate it.
+        for angle in [CGFloat.zero, CGFloat.pi, CGFloat.zero] {
+            carrier.transform = CGAffineTransform(rotationAngle: angle)
+            guard canvas.synchronizeDisplayBasis?() == true else {
+                throw RingOwnedChecks.Failure.assertion("Preview carrier basis rejected")
+            }
+            let physical = panel.convert(panel.bounds, to: fixed)
+            let cancelCenter = cancel.convert(CGPoint(x: cancel.bounds.midX, y: cancel.bounds.midY), to: fixed)
+            let hit = carrier.convert(cancelCenter, from: fixed)
+            guard abs(physical.minX - layout.initialFrame.minX) < 0.001,
+                  abs(physical.minY - layout.initialFrame.minY) < 0.001,
+                  abs(physical.width - layout.initialFrame.width) < 0.001,
+                  abs(physical.height - layout.initialFrame.height) < 0.001,
+                  abs(cancelCenter.x - expectedCancel.x) < 0.001,
+                  abs(cancelCenter.y - expectedCancel.y) < 0.001,
+                  window.hitTest(hit, with: nil) === cancel,
+                  waiting() === preview, preview.card == nil else {
+                throw RingOwnedChecks.Failure.assertion("Preview or cancel left the fixed canvas")
+            }
+        }
+        print("TWINPANE_PASSIVE_CANVAS_HANDOFF_PASS preview=true cancel=true inverted=true realScene=false systemTouch=false")
+    }
+    preview.fixtureLayerUpdate(scene)
+    await afterMain()
+    guard layers() === panel, updates == 3 else { throw RingOwnedChecks.Failure.assertion("Unchanged layers churned") }
+    candidates = []
+    preview.fixtureLayerUpdate(scene)
+    await afterMain()
+    guard layers() == nil, panel.superview == nil, waiting() === preview else {
+        throw RingOwnedChecks.Failure.assertion("Cleared contexts left stale content")
+    }
+    candidates = [UIView()]
+    preview.fixtureLayerUpdate(scene)
+    await afterMain()
+    guard layers()?.subviews.first === candidates.first else {
+        throw RingOwnedChecks.Failure.assertion("Replacement layers not mounted")
+    }
+    currentConfiguration = false // force rejection before presenter or settings submission
+    scene.isActive = true
+    preview.fixtureActivation(scene)
+    await afterMain()
+    await afterMain()
+    guard released(), scene.removals == 1, scene.observer == nil, preview.card == nil,
+          notice()?.text?.contains("no longer owns") == true, notice()?.isUserInteractionEnabled == false else {
+        throw RingOwnedChecks.Failure.assertion("Invalid activation retained preview, observer or input")
+    }
+    preview.fixtureLayerUpdate(scene)
+    let invalid = TPWaitingSceneFixture()
+    let provisional = UIView()
+    let retiring = try TPRuntimeFirstLaunch.beginFeedbackFixture(id, settings: settings,
+        layout: layout, current: { true }, layers: { _ in [provisional] })
+    try retiring.observeReturnedScene(invalid, bundleIdentifier: id)
+    guard provisional.window === window else { throw RingOwnedChecks.Failure.assertion("Preview did not attach") }
+    retiring.fixtureInvalidation(foreign)
+    await afterMain()
+    guard waiting() === retiring else { throw RingOwnedChecks.Failure.assertion("Foreign invalidation released ticket") }
+    retiring.fixtureInvalidation(invalid)
+    await afterMain()
+    await afterMain()
+    guard released(), invalid.removals == 1, provisional.window == nil,
+          notice()?.text?.contains("应用窗口已失效") == true else {
+        throw RingOwnedChecks.Failure.assertion("Exact invalidation left preview or omitted failure")
+    }
     let failure = "The exact Scene.clientSettings.layers value was not an NSArray."
     TPRuntimeWindowHost.reportLaunchFailure(NSError(domain: "fixture", code: 17,
                                                     userInfo: [NSLocalizedDescriptionKey: failure]))
@@ -487,12 +679,13 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     guard below !== first, below == nil || initial.contains(where: { below?.isDescendant(of: $0) == true || below === $0 }) || below === window else {
         throw RingOwnedChecks.Failure.assertion("New launch error owns a background hit")
     }
-    let (oldTicket, stale) = try start()
+    let oldTicket = try reserve()
+    let stale = try await revealed(oldTicket)
     stale.sendActions(for: .touchUpInside)
     guard released(), stale.superview == nil, oldTicket.waitingCompletion == nil else {
         throw RingOwnedChecks.Failure.assertion("Cancel did not clear exact ticket and restore the edge")
     }
-    let (next, _) = try start()
+    let next = try reserve()
     stale.sendActions(for: .touchUpInside)
     oldTicket.cancel()
     guard waiting() === next else { throw RingOwnedChecks.Failure.assertion("Stale cancel hit a successor") }
@@ -511,29 +704,41 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     }
     if let carrier {
         carrier.rejectWaitHit = true
-        do {
-            _ = try TPRuntimeFirstLaunch.beginFeedbackFixture(id, settings: settings)
-            throw RingOwnedChecks.Failure.assertion("Unreachable button admitted")
-        } catch TPConfigurationError.invalid(let reason) {
-            guard carrier.refused, reason.contains("无法点击取消按钮"), released() else {
-                throw RingOwnedChecks.Failure.assertion("Failed button retained the gate")
-            }
+        let rejected = try reserve()
+        await afterMain(0.65)
+        guard carrier.refused, released(), rejected.waitingCompletion == nil,
+              notice()?.text?.contains("无法点击取消按钮") == true, notice()?.isUserInteractionEnabled == false else {
+            throw RingOwnedChecks.Failure.assertion("Unreachable delayed cancel kept the gate or hid the reason")
         }
         carrier.rejectWaitHit = false
-        _ = try start() // caller retires this exact host with both surfaces present
-    } else {
-        let (orphan, unclicked) = try start()
+    }
+    let inactive = TPWaitingSceneFixture()
+    let underlay = UIView()
+    let started = ProcessInfo.processInfo.systemUptime
+    let orphan = try TPRuntimeFirstLaunch.beginFeedbackFixture(id, settings: settings,
+        layout: layout, current: { true }, layers: { _ in [underlay] })
+    try orphan.observeReturnedScene(inactive, bundleIdentifier: id)
+    guard layers()?.subviews.first === underlay, waiting() === orphan, button() == nil else {
+        throw RingOwnedChecks.Failure.assertion("Registration missed initial layers or exposed feedback immediately")
+    }
+    let unclicked = try await revealed(orphan)
+    if carrier == nil {
         await afterMain(4.6)
         guard notice() == nil, second.superview == nil, waiting() === orphan, button() === unclicked,
               window.hitTest(sample, with: nil) === below else {
             throw RingOwnedChecks.Failure.assertion("Expired failure required a tap or cancelled another wait")
         }
-        await afterMain(6.2)
+        await afterMain(max(0, 10.35 - (ProcessInfo.processInfo.systemUptime - started)))
+        await afterMain()
         guard released(), unclicked.superview == nil, orphan.waitingCompletion == nil,
-              notice()?.text?.contains("已停止等待") == true, notice()?.isUserInteractionEnabled == false else {
+              inactive.removals == 1, inactive.observer == nil, underlay.window == nil,
+              notice()?.text?.contains("未及时取得应用窗口，已停止打开") == true, notice()?.isUserInteractionEnabled == false else {
             throw RingOwnedChecks.Failure.assertion("Unclicked wait did not expire and release the edge")
         }
-        let (_, fresh) = try start()
+        let retry = try reserve()
+        orphan.fixtureInvalidation(inactive)
+        orphan.fixtureLayerUpdate(inactive)
+        let fresh = try await revealed(retry)
         unclicked.sendActions(for: .touchUpInside)
         guard button() === fresh else { throw RingOwnedChecks.Failure.assertion("Old timeout consumed new wait") }
         fresh.sendActions(for: .touchUpInside)
@@ -1473,4 +1678,23 @@ private func checkCardHandles(in window: UIWindow) async throws -> Int {
     }
     stack.view.layoutIfNeeded()
     return try await TPCardHandleUIKitChecks.run(in: stack)
+}
+
+@MainActor
+private func checkAnimationLifecycle(in window: UIWindow) async throws -> [String: Any] {
+    guard let parent = window.rootViewController, !window.isHidden else {
+        throw RingOwnedChecks.Failure.assertion("missing visible animation fixture host")
+    }
+    let stack = TPWindowStackController()
+    parent.addChild(stack)
+    stack.view.frame = parent.view.bounds
+    parent.view.addSubview(stack.view)
+    stack.didMove(toParent: parent)
+    defer {
+        stack.willMove(toParent: nil)
+        stack.view.removeFromSuperview()
+        stack.removeFromParent()
+    }
+    stack.view.layoutIfNeeded()
+    return try await TPAnimationUIKitChecks.run(in: stack)
 }

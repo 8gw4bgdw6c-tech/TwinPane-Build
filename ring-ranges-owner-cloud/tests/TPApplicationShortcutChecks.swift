@@ -57,7 +57,7 @@ public enum TPApplicationShortcutChecks {
         for action in [TPSettingsAction.setApplicationShortcut(bundleID: missing, enabled: true),
                        .setApplicationShortcut(bundleID: missing, enabled: false),
                        .setApplicationShortcut(bundleID: "", enabled: true),
-                       .setApplicationEnabled(bundleID: a, enabled: true), .openApplication(bundleID: a)] {
+                       .setApplicationEnabled(bundleID: missing, enabled: true), .openApplication(bundleID: a)] {
             try rejects("Unknown/unsupported action accepted") { try store.apply(action) }
         }
         try check(store.snapshot.revision == revision && emissions == 2 && (try Data(contentsOf: file)) == saved,

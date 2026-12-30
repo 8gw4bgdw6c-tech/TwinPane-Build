@@ -143,7 +143,75 @@ import SwiftUI
         let held=try fixture(1,true)
         let hc=held.receiveGesture(origin:point(TPGestureHome,in:held.frame),time:now,epoch:0,active:nil,startFrame:held.frame,classify:{TPGestureHome})!
         try expect(held.freezeGesture(hc) && held.recognizeHomeLongPress(hc) && !held.finishDrag(hc,by:delta) && !held.consumeHomeFullscreen(hc),"direction consumed")
+        try checkReleases(screen:screen, now:now)
         return n
+    }
+
+    // Use the production release gate rather than the legacy TPHomeTapSequence fixture.
+    private static func checkReleases(screen:CGRect, now:Date) throws {
+        let defaults=try TPWindowPreferences(customRatioEnabled:false, ratioWeight:17,
+            customDampingEnabled:false, damping:1.1, fourEdges:true)
+        let store=try TPSettingsStore(preferences:defaults, applications:[], headerApplicationIDs:[])
+        let input=try TPRuntimeLaunchConfiguration.make(preferences:defaults, orientation:1,
+            screenBounds:screen, canvasBounds:screen)
+        let cfg=try TPWindowConfiguration(input)
+        let geom=try TPSceneGeometry(input["sceneGeometry"] as! NSDictionary, referenceSize:cfg.referenceSize)
+        let model=try TPWindowModel(configuration:cfg, sceneGeometry:geom)
+        model.observeSettings(store)
+        var time=now
+        func contact(_ region:TPGestureRegion) throws -> TPGestureCapture {
+            time=time.addingTimeInterval(1)
+            let p=CGPoint(x:region == TPGestureHome ? model.frame.midX : model.frame.maxX,
+                          y:model.frame.maxY+1)
+            guard let c=model.receiveGesture(origin:p,time:time,epoch:model.gestureEpoch,
+                active:nil,startFrame:model.frame,classify:{region}) else { throw Failure.check("release setup") }
+            return c
+        }
+        func tap(_ c:TPGestureCapture, duration:Double = 0.1) -> Bool {
+            model.consumeSingleRelease(c,time:time.addingTimeInterval(duration),translation:CGSize(width:2,height:1))
+        }
+        var tx=Transaction(animation:nil)
+        for single in [false,true] { for right in [false,true] { for early in [false,true] {
+            try store.apply(.setOption(id:"singleTapMinimize",value:.flag(single)))
+            try store.apply(.setOption(id:"rightCorner",value:.flag(right)))
+            for region in [TPGestureHome,TPGestureRightCorner] {
+                let c=try contact(region)
+                if early, !model.resetGestureState(c,translation:.zero,transaction:&tx) { throw Failure.check("reset") }
+                let accepted=tap(c)
+                guard accepted == (region == TPGestureHome ? single : right), !tap(c) else {
+                    throw Failure.check("release routing or duplicate")
+                }
+                if accepted, region == TPGestureHome {
+                    guard try model.minimize(in:screen,inset:44,horizontalEdges:false), model.isMini,
+                          model.restoreFromMini() else { throw Failure.check("single dock") }
+                } else if accepted {
+                    let old=model.sceneMedusaed!, before=model.sceneFrame!
+                    let target=try model.displayProjection(medusaed:!old,orientation:1,trim:.zero)
+                    guard model.publishSceneRatio(capture:c,expectedMedusaed:old,expectedSceneFrame:before,
+                        targetMedusaed:!old,targetSceneFrame:target.sceneFrame,
+                        targetHostFrame:target.displayFrame,targetDisplay:target),
+                        model.sceneMedusaed == !old, model.sceneFrame != before else {
+                        throw Failure.check("R failed to change live logical frame")
+                    }
+                }
+                model.gestureCapture=nil
+            }
+        } } }
+        let held=try contact(TPGestureRightCorner)
+        guard model.recognizeCornerLongPress(held), !tap(held) else { throw Failure.check("hold became tap") }
+        let late=try contact(TPGestureRightCorner)
+        guard !tap(late,duration:0.5) else { throw Failure.check("duration equality") }
+        let moved=try contact(TPGestureHome)
+        model.sampleReleaseTravel(moved,translation:CGSize(width:11,height:0))
+        guard !tap(moved) else { throw Failure.check("return-to-origin became tap") }
+        let stale=try contact(TPGestureRightCorner)
+        try store.apply(.setOption(id:"rightCorner",value:.flag(false)))
+        try store.apply(.setOption(id:"rightCorner",value:.flag(true)))
+        guard !tap(stale) else { throw Failure.check("policy flip revived old touch") }
+        let cancelled=try contact(TPGestureHome)
+        model.cancelGesture()
+        guard !tap(cancelled) else { throw Failure.check("cancel became tap") }
+        print("TWINPANE_CARD_RELEASE_PASS combinations=16 realScene=false systemTouch=false")
     }
 }
 

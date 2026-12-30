@@ -29,7 +29,7 @@ try:
         for member in z.getmembers():
             p=Path(member.name);assert member.isfile() and not p.is_absolute() and '..' not in p.parts
             dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.extractfile(member).read())
-    assert len(m['stage_files'])==104 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
+    assert len(m['stage_files'])==106 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
     for n,h in m['stage_files'].items(): assert sha((S/n).read_bytes())==h,n
     test=S/'ui/Tests/RingOwnedChecks.swift';original=test.read_text()
     replacements=[('@main\n',''),('static func main() throws {','static func run() throws -> Int {'),
@@ -44,19 +44,22 @@ try:
     (O/'TEST_ADAPTATION.diff').write_text(''.join(difflib.unified_diff(original.splitlines(True),transformed.splitlines(True),fromfile='original',tofile='simulator-entry-only')))
     test_hashes=json.loads((D/'TEST_INPUTS_SHA256.json').read_text())
     for n,h in test_hashes.items():assert sha((D/n).read_bytes())==h,n
+    assert 'tests/check_settings_ui.py' in test_hashes
+    run('settings-ui-source-contract', ['python3', str(D/'tests/check_settings_ui.py'), '--stage', str(S)])
     # Test-only transparent observer: no state setters, identity resets or layout replacements.
     observed_root=S/'ui/TPSettingsRoot.swift';original_root=observed_root.read_text()
     anchor='            .background(TPSettingsPaint.background)'
     assert original_root.count(anchor)==1
     observed_text=original_root.replace(anchor,
+        '            .background(TPSettingsVisualProbe(themeIndex: sessionTheme.index))\n'+
         '            .background(TPSettingsRenderObservationView(incomingPage: incoming.page.rawValue, incomingRevision: incoming.revision, acceptedPage: snapshot.page.rawValue, acceptedRevision: snapshot.revision))\n'+anchor)
     observed_root.write_text(observed_text)
     (O/'RENDER_OBSERVATION_ADAPTATION.diff').write_text(''.join(difflib.unified_diff(original_root.splitlines(True),observed_text.splitlines(True),fromfile='production-root',tofile='transparent-read-only-probe')))
     shutil.copyfile(D/'CloudMain.swift',S/'CloudMain.swift')
     shutil.copyfile(D/'tests/TPApplicationShortcutChecks.swift',S/'TPApplicationShortcutChecks.swift')
     shutil.copyfile(D/'tests/TPRenderedDirectoryCheck.swift',S/'TPRenderedDirectoryCheck.swift')
-    extra_swift = ['TPEdgeRangeChecks.swift', 'TPRingShortcutChecks.swift', 'TPCardGestureChecks.swift']
-    extra_swift += ['TPGesturePortChecks.swift', 'TPCardHandleUIKitChecks.swift', 'TPCardCornerChecks.swift', 'TPMiniPortChecks.swift']
+    extra_swift = ['TPSettingsVisualChecks.swift', 'TPEdgeRangeChecks.swift', 'TPRingShortcutChecks.swift', 'TPCardGestureChecks.swift']
+    extra_swift += ['TPGesturePortChecks.swift', 'TPCardHandleUIKitChecks.swift', 'TPCardCornerChecks.swift', 'TPMiniPortChecks.swift', 'TPAnimationUIKitChecks.swift']
     for name in extra_swift:
         assert 'tests/'+name in test_hashes
         shutil.copyfile(D/'tests'/name,S/name)
@@ -65,9 +68,11 @@ try:
     script=script.split('command -v ldid >/dev/null\n')[0]
     assert script.count('. ./build-target.sh\n')==1
     script=script.replace('. ./build-target.sh\n','. ./build-target.sh\nTARGET="$TP_SIM_TARGET"\nexport TARGET\nprintf "SIMULATOR_TARGET=%s\\n" "$TARGET"\n')
-    anchor='  ui/Tests/TPSettingsBackendChecks.swift ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
+    anchor='  ui/Tests/TPSettingsBackendChecks.swift ui/Tests/TPApplicationOverridesChecks.swift ui/Tests/RingOwnedChecks.swift \\\n  -emit-object'
     assert script.count(anchor)==1
-    script=script.replace(anchor,'  ui/Tests/TPSettingsBackendChecks.swift ui/Tests/RingOwnedChecks.swift CloudMain.swift TPApplicationShortcutChecks.swift TPRenderedDirectoryCheck.swift TPEdgeRangeChecks.swift TPRingShortcutChecks.swift TPCardGestureChecks.swift TPGesturePortChecks.swift TPCardHandleUIKitChecks.swift TPCardCornerChecks.swift TPMiniPortChecks.swift \\\n  -emit-object')
+    additional = ' '.join(['CloudMain.swift', 'TPApplicationShortcutChecks.swift',
+                           'TPRenderedDirectoryCheck.swift', *extra_swift])
+    script=script.replace(anchor,anchor.replace('RingOwnedChecks.swift','RingOwnedChecks.swift '+additional,1))
     sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
     version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
@@ -113,6 +118,9 @@ try:
         for name in [f'{group}-{i}.png' for group in ('motion','baseline','flat') for i in range(11)]+[
             'carrier-circle.png','carrier-half.png','carrier-quarter.png',
             'carrier-setting-320.png','carrier-setting-393.png','directory-320.png','directory-393.png',
+            'settings-refined-home.png', 'settings-refined-reopened.png',
+            'settings-application-connected.png', 'settings-application-unavailable.png',
+            'settings-accessibility-unavailable.png',
             'owned-settings-shortcuts.png','owned-settings-directory.png','render-directory-observation.json',
             'editor-both.png','editor-left.png',
             'corner-zero-first.png','corner-zero-repeat.png','corner-zero-fresh.png']:
@@ -126,6 +134,12 @@ try:
     assert r['entryOwnerChecks']==17,r
     assert r['activeSceneBootstrapUIKitCheck'] is True,r
     assert r['settingsOpenCloseReopenUIKitCheck'] is True,r
+    assert r['settingsVisualChecks'] == 16,r
+    assert r['checksOutput'].splitlines().count('TWINPANE_SETTINGS_VISUAL_PASS count=16 actualUIKit=true runtimeConsumers=false visualParity=false') == 1
+    for name in ['settings-refined-home', 'settings-refined-reopened', 'settings-application-connected',
+                 'settings-application-unavailable', 'settings-accessibility-unavailable']:
+        assert (O/(name+'.png')).is_file(), name
+    assert (O/'settings-refined-home.png').read_bytes() != (O/'settings-refined-reopened.png').read_bytes(), 'Theme did not change visible pixels'
     visible=json.loads((O/'render-directory-observation.json').read_text())
     assert visible['status']=='RENDERED_SYSTEM_DIRECTORY_PASS',visible
     assert visible['source']=='actualUIKitPixelsVisionOCR' and visible['storePage']=='system',visible
@@ -143,15 +157,25 @@ try:
     assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardHandleUIKitChecks TPCardCornerChecks TPMiniPortChecks'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardHandleUIKitChecks TPCardCornerChecks TPMiniPortChecks animation-lifecycle'.split()],phases
     assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==136 and r['cardGestureChecks']==466,r
     assert r['ringShortcutFixture'] is True
     assert r['mountedHandles']==['active','editing','restored']
+    assert lines.count('TWINPANE_CARD_RELEASE_PASS combinations=16 realScene=false systemTouch=false')==1
     assert type(r['TPGesturePortChecks']) is int and r['TPGesturePortChecks']==81 and lines.count('TWINPANE_TPGesturePortChecks_PASS count=81')==1, 'TPGesturePortChecks'
     assert type(r['TPCardHandleUIKitChecks']) is int and r['TPCardHandleUIKitChecks']==2 and lines.count('TWINPANE_TPCardHandleUIKitChecks_PASS count=2')==1, 'TPCardHandleUIKitChecks'
     assert type(r['TPCardCornerChecks']) is int and r['TPCardCornerChecks']==18 and lines.count('TWINPANE_TPCardCornerChecks_PASS count=18')==1, 'TPCardCornerChecks'
     assert type(r['TPMiniPortChecks']) is int and r['TPMiniPortChecks']==61 and lines.count('TWINPANE_TPMiniPortChecks_PASS count=61')==1, 'TPMiniPortChecks'
-    for marker in ('TWINPANE_OPEN_RECOVERY_PASS independent=true borrowed=true noTapTimeout=true realScene=false systemTouch=false',
+    assert lines.count('TWINPANE_NATIVE_LAYOUT_REUSE_PASS unchangedWrites=0 resized=true actualUIKit=true realScene=false')==1
+    assert lines.count('TWINPANE_ANIMATION_LIFECYCLE_PASS checks=8 realScene=false systemTouch=false physicalFrameRateValidated=false')==1
+    animation=r['animationLifecycle']
+    assert type(animation['checks']) is int and animation['checks']==8
+    assert animation['closeRetiresSynchronously'] is True and animation['completionLeavesNoVisual'] is True
+    assert animation['physicalFrameRateValidated'] is False and animation['realScene'] is False and animation['systemTouch'] is False
+    for marker in ('TWINPANE_PASSIVE_CANVAS_HANDOFF_PASS preview=true cancel=true inverted=true realScene=false systemTouch=false',
+                   'TWINPANE_CANVAS_BASIS_PASS upright=true inverted=true editorBlocked=true scaledRejected=true opaqueRoot=true systemTouch=false',
+                   'TWINPANE_OPEN_RECOVERY_PASS independent=true borrowed=true noTapTimeout=true realScene=false systemTouch=false',
+                   'TWINPANE_LAYERS_FIRST_PASS passive=true delayedCancel=true noModal=true fixtureLayers=true realScene=false',
                    'TWINPANE_RING_ADMISSION_PASS checks=64 systemTouch=false',
                    'TWINPANE_CLOSED_EDITOR_RING_PASS visibleBeforeUp=true partialSource=true shortcuts=2 systemTouch=false',
                    'TWINPANE_BORROWED_WINDOW_PASS rootPreserved=true restoredApps=2 transparentCenter=true localVisibleBeforeUp=true privateWindow=false',

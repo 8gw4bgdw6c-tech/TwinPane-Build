@@ -45,8 +45,8 @@ def contracts(src):
     require("launch-isolation", "result.shortcutApplicationIDs = []" in p)
     require("setting-retention", "next.shortcutApplicationIDs = shortcutApplicationIDs" in p)
     require("independent-action", "case setApplicationShortcut(bundleID: String, enabled: Bool)" in m)
-    require("retired-gate", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut, .swapApplicationShortcuts:" in s)
-    branch = s.split("case let .setApplicationShortcut(bundleID, enabled):", 1)[-1].split("case .setApplicationEnabled", 1)[0]
+    require("retired-gate", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationEnabled,\n                 .setApplicationInterception, .setApplicationShortcut, .swapApplicationShortcuts:" in s)
+    branch = s.split("case let .setApplicationShortcut(bundleID, enabled):", 1)[-1].split("case let .setApplicationEnabled", 1)[0]
     require("directory-validation", "guard !bundleID.trimmingCharacters" in branch and
             "snapshot.applications.contains(where: { $0.bundleID == bundleID })" in branch)
     require("append-once", "if !next.shortcutApplicationIDs.contains(bundleID) { next.shortcutApplicationIDs.append(bundleID) }" in branch)
@@ -67,10 +67,11 @@ def contracts(src):
     require("row-initializer-compatible", "ratioPreferences: TPWindowPreferences?, shortcutEnabled: Bool? = nil," in c)
     require("header-consumption", "(headerApplicationIDs + preferences.shortcutApplicationIDs).filter" in s and
             "availableIDs.contains($0) && seen.insert($0).inserted" in s)
-    require("old-refusals", 'case .setApplicationEnabled, .openApplication:\n            throw TPSettingsInputError.invalid("应用激活开关和完整详情尚未接入")' in s)
-    require("activation-not-connected", '? .unconnected("应用激活开关和完整详情尚未接入") : app.connection' in s)
-    require("shortcut-toggle", "onAction(.setApplicationShortcut(bundleID: application.bundleID, enabled: $0))" in c and
-            'Text("加入应用盘")' in c and "浮窗激活" not in c and "onAction(.setApplicationEnabled" not in c)
+    require("old-refusals", 'case .openApplication:\n            throw TPSettingsInputError.invalid("应用打开必须使用现有精确 Scene 启动入口")' in s)
+    require("activation-not-connected", ': .originalStored("独立应用覆盖已保存；系统服务请求接管与跳转提示 consumer 尚未接通")' in s)
+    row = c.split('struct TPSettingsApplicationRow: View {', 1)[1].split('struct TPSettingsApplicationDetail:', 1)[0]
+    require("shortcut-toggle", "onAction(.setApplicationShortcut(bundleID: application.bundleID, enabled: $0))" in row and
+            'Toggle("加入应用盘", isOn:' in row and "浮窗激活" not in row and "onAction(.setApplicationEnabled" not in row)
     require("root-binding", "shortcutEnabled: connectedStore.map { $0.preferences.shortcutApplicationIDs.contains(app.bundleID) }" in r)
     hero = c.split('struct TPSettingsHero: View')[1].split('struct TPSettingsApplicationImage: View')[0]
     require("reorder-not-launch", "orderedIDs: snapshot.headerApplicationIDs" in r and
@@ -114,7 +115,17 @@ assert 'if phase == .pending, contact === touch, proposals.count > 0 { return }'
 assert 'if proposals.count > 1' in INPUT and 'if phase == .pending' in INPUT and 'phase = .contending' in INPUT
 assert 'touch.location(in: canvas)' in WINDOW_HOST and 'sharesDisplayBasis(canvas, screen: scene.screen)' in WINDOW_HOST
 assert 'let canvas = stack.viewIfLoaded ?? view' in INPUT and 'owner.changed(input, in: canvas)' in INPUT
-assert 'window.insertSubview(stack.view, at: 0)' in WINDOW_HOST and 'if embedded {\n                stack.viewIfLoaded?.removeFromSuperview()' in WINDOW_HOST
+assert 'window.addSubview(stack.view)' in WINDOW_HOST and 'window.insertSubview(stack.view, at: 0)' not in WINDOW_HOST
+assert 'if embedded {\n                stack.viewIfLoaded?.removeFromSuperview()' in WINDOW_HOST
+CANVAS = (STAGE / 'source/TPWindowStackView.swift').read_text()
+assert 'displayCanvasTransform(in: bar, screen: scene.screen) != nil' in WINDOW_HOST
+assert 'close(a * d - b * c, 1)' in WINDOW_HOST and 'screen.fixedCoordinateSpace' in WINDOW_HOST
+assert 'owner.synchronizeCanvasBasis() else {' in WINDOW_HOST
+assert 'canvas.transform = transform' in WINDOW_HOST and 'canvas.center = center' in WINDOW_HOST
+assert 'canvas.bounds = display' in WINDOW_HOST and 'canvas.synchronizeDisplayBasis = { [weak self]' in WINDOW_HOST
+assert 'let windowPoint = convert(point, to: window)' in CANVAS and 'local = convert(windowPoint, from: window)' in CANVAS
+assert CANVAS.index('let windowPoint =') < CANVAS.index('guard synchronizeDisplayBasis()') < CANVAS.index('super.hitTest(local,')
+assert 'target !== self else { return nil }' in CANVAS
 assert 'bar.windowScene === scene' in WINDOW_HOST and 'bars.count == 1' in WINDOW_HOST and '"StatusBarGroup"' in WINDOW_HOST
 assert 'makeKeyAndVisible' not in WINDOW_HOST and 'keyWindow' not in WINDOW_HOST
 assert 'input.handleRects.contains(where: { $0.contains(point) }) { return false }' in WINDOW_HOST
@@ -124,7 +135,18 @@ assert 'guard let edit = drag' not in edge_end and 'guard let edit = commitDrag'
 assert 'commitDrag = current' in edge_gesture
 assert 'Self.adjusted(' in edge_end and 'translation: value.translation' in edge_end
 # The system maps clientSettings.layers to ordered FBSceneLayer objects before notifying.
-layer_reader = SCENE_HOST.split('- (BOOL)sampleOriginalLayersForScene:(id)scene error:(NSError **)error {', 1)[1].split('\n}', 1)[0]
+active_reader = SCENE_HOST.split('- (BOOL)sampleOriginalLayersForScene:(id)scene error:(NSError **)error {', 1)[1].split('\n}', 1)[0]
+assert '_closed || scene != _scene || !_view' in active_reader and 'TPReadOrderedLayers(scene, _originalSourceLayers' in active_reader
+assert '_originalContentViews, NO,' in active_reader and 'mountOriginalLayerViews:views contextIDs:ids sourceLayers:layers' in active_reader
+layer_reader = SCENE_HOST.rsplit('static BOOL TPReadOrderedLayers(', 1)[1].split('\n}', 1)[0]
+passive_reader = SCENE_HOST.split('@implementation TPNativeLaunchLayers {', 1)[1].split('@end', 1)[0]
+assert 'TPReadOrderedLayers(scene, _layers, _ids, _views, YES,' in passive_reader
+assert 'processBundleIdentifierForReturnedScene:scene error:error' in passive_reader
+assert '(_scene && _scene != scene) || ![bundle isEqualToString:identifier]' in passive_reader
+assert all(key in passive_reader for key in ['TPHostRequireMethod(object_getClass(scene)', 'isKeyboardLayer', 'contextID', 'initWithSceneLayer:'])
+assert 'if (contextID == 0) continue;' in layer_reader and 'isKeyboardLayer]) continue;' in layer_reader
+assert '[layerHostClass alloc] initWithSceneLayer:layer' in layer_reader and 'passive && ((UIView *)view).superview' in layer_reader
+assert all(x not in passive_reader + layer_reader for x in ['activate]', 'submitInitial', 'updateSettings:', 'launchApplicationWithIdentifier:', 'createPresenterWith', 'snapshotView'])
 assert '[(id<TPSceneHostSceneAPI>)scene layerManager]' in layer_reader and '[manager scene] != scene' in layer_reader
 assert 'id layers = [manager layers];' in layer_reader and 'NSOrderedSet.class' in layer_reader and 'NSArray.class' in layer_reader
 assert 'for (id layer in layers)' in layer_reader and 'if (!TPHostIsKindOfClass(layer, layerClass)) {' in layer_reader
@@ -132,12 +154,33 @@ assert 'UIAlertController' not in WINDOW_HOST and 'stack.present(' not in WINDOW
 assert WINDOW_HOST.count('owner.settingsPresenter == nil, owner.launchAlert == nil') == 3
 notice = WINDOW_HOST.split('private func showLaunchFailure(', 1)[1].split('private func clearLaunchAlert', 1)[0]
 assert 'label.isUserInteractionEnabled = false' in notice and 'launchAlert =' not in notice and 'label?.removeFromSuperview()' in notice
-assert 'window.hitTest(center, with: nil) === button' in WINDOW_HOST and 'target === owner.launchAlert && target.superview === window' in WINDOW_HOST
+assert 'window.hitTest(center, with: nil) === button' in WINDOW_HOST and 'target === owner.launchAlert && target.superview === owner.stack.viewIfLoaded' in WINDOW_HOST
 assert 'homeSwipe(location:drag.location,' in CARD_RENDERER
 assert 'predictedEnd:drag.predictedEndLocation' in CARD_RENDERER
 assert 'homeSwipe(from:' not in CARD_RENDERER + GESTURE_CONTRACT
 assert 'static func acceptsLeftCornerResetTapCount(_ count: Int) -> Bool { count == 2 }' in GESTURE_CONTRACT
 assert 'acceptsLeftCornerResetTapCount(model.configuration.minimizeTapCount)' in CARD_RENDERER
+# Singles must not depend on a simultaneous tap recognizer succeeding.
+edge = CARD_RENDERER.split('private func edgeGesture(',1)[1].split('private func pressOrTap(',1)[0]
+single = edge.split('let press = LongPressGesture(',1)[0]
+assert 'consumeSingleRelease(' in single and 'onHomeMinimize()' in single and 'onRightCornerRatio(' in single
+assert 'transient.capture' not in single.split('func singleRelease(',1)[1].split('let drag = DragGesture(',1)[0]
+assert '.onEnded { drag in _ = singleRelease(drag) }' in single
+assert 'if value.second != .hold, singleRelease(drag) { return }' in edge
+assert 'TPRuntimeWindowHost.reportLaunchFailure(error)' in edge.split('case .down:',1)[1]
+assert 'onRightCornerRatio(' not in edge[len(single):]
+assert 'recognizeCornerLongPress(' in edge and 'unsupportedRestart' in edge
+assert '.contentShape(handle,eoFill:true)' in CARD_RENDERER
+# The foreground call is synchronous: don't mistake sending the message for YES.
+foreground = SCENE_HOST.split('- (BOOL)requestFullscreenBeforeSubmission:',1)[1].split('- (BOOL)holdsScene:',1)[0]
+assert 'BOOL suspended = NO;' in foreground and '}, &accepted)) return NO;' in foreground
+assert 'if (!accepted)' in foreground and '[self holdsScene:scene]' in foreground
+owner = (STAGE / 'source/TPCardViewController.swift').read_text()
+handoff = owner.split('private func requestHomeFullscreen(',1)[1].split('private func requestLeftCornerDrag(',1)[0]
+assert handoff.index('try host.requestFullscreen(') < handoff.index('try stack.removeCard(self)')
+assert 'self.sceneHost === host' in handoff and 'self.model.isConsumedHomeFullscreen(capture)' in handoff
+assert handoff.count('currentRequest()') >= 3 and 'withdrawFloating(' not in handoff
+assert 'asyncAfter' not in handoff and not re.search(r'\.(?:isHidden|alpha)\s*=(?!=)', handoff)
 assert 'homeSwipe(location:drag.location,' in CARD_RENDERER
 assert 'predictedEnd:drag.predictedEndLocation' in CARD_RENDERER
 assert 'homeSwipe(from:' not in CARD_RENDERER + GESTURE_CONTRACT
@@ -152,7 +195,26 @@ assert 'TWINPANE_STATE_COMPILE_LINK_ONLY_COMPLETE' in STATE_LINK_SCRIPT
 assert './build/state-tests/RingOwnedChecks' not in STATE_LINK_SCRIPT
 assert 'env -u DYLD_' not in STATE_LINK_SCRIPT
 
-assert 'if (index == 0)' in SCENE_HOST and 'BOOL resize = YES;' in SCENE_HOST
+assert 'if (!passive && index == 0)' in layer_reader and 'BOOL resize = YES;' in layer_reader
+assert layer_reader.count('setResizesHostedContext:') == 1
+first_launch = (STAGE / 'source/TPRuntimeFirstLaunch.swift').read_text()
+assert '等待' not in WINDOW_HOST + first_launch + EDGE_EDITOR + (STAGE / 'source/TPWindowModel.swift').read_text() + CARD_RENDERER
+assert 'scene:didUpdateClientSettingsWithDiff:oldClientSettings:transitionContext:' in first_launch
+assert 'sceneContentStateDidChange:' in first_launch and 'TPNativeSceneHost.stopObservingActivation(self, scene: scene)' in first_launch
+assert 'if try !TPNativeSceneHost.readActive(scene).boolValue' in first_launch and 'try sampler.sample(scene, bundleID: identifier)' in first_launch
+assert 'windowOwner, try TPRuntimeWindowHost.currentOwner() === windowOwner' in first_launch and 'configurationIsCurrent()' in first_launch
+assert 'let deadline = start + .seconds(10)' in WINDOW_HOST and 'DispatchTime.now() < deadline' in WINDOW_HOST
+wait = WINDOW_HOST.split('func observeFirstLaunch(', 1)[1].split('public enum ActionRequestError', 1)[0]
+assert wait.index('launchAlert = button') < wait.index('asyncAfter(deadline: deadline)') < wait.index('start + .milliseconds(450)') < wait.index('try self.revealLaunchCancel(')
+assert 'window.addSubview(button)' not in wait and 'self.launchTicket === ticket' in wait and 'ticket.failIfStillWaiting(error)' in wait
+assert 'button.setImage(image, for: .normal)' in WINDOW_HOST and 'button.setTitle(' not in WINDOW_HOST
+assert 'canvas.addSubview(button)' in WINDOW_HOST and 'canvas.feedbackControl = button' in WINDOW_HOST
+assert 'canvas.convert(button.center, to: window)' in WINDOW_HOST
+panel = WINDOW_HOST.split('func showLaunchLayers(', 1)[1].split('private func revealLaunchCancel(', 1)[0]
+assert all(token in panel for token in ['guard !views.isEmpty','stack.beginSceneMount(scene)','frame.width < canvas.bounds.width','frame.height < canvas.bounds.height', 'panel.isUserInteractionEnabled = false', 'panel.accessibilityElementsHidden = true', 'panel.addSubview(view)', 'panel.clipsToBounds = true'])
+assert 'layers?.removeFromSuperview()' in WINDOW_HOST and 'TPRuntimeFirstLaunch.cancelPending(for: self)' in WINDOW_HOST
+assert 'BOOL suspended = YES;' in SCENE_HOST and 'Scene lost activation before initial dispatch.' in SCENE_HOST
+print('PASSIVE_LAUNCH_SOURCE_CONTRACT_PASS realScene=false swiftExecuted=false')
 assert 'index++' in SCENE_HOST
 assert 'sameLayers' in SCENE_HOST and 'sourceLayers[i] != _originalSourceLayers[i]' in SCENE_HOST
 assert 'sampleOriginalLayersForScene:scene error:' in SCENE_HOST
@@ -168,19 +230,19 @@ mutations = [
     ("preferences", "try values.decode([String].self, forKey: .shortcutApplicationIDs)", "try values.decodeIfPresent([String].self, forKey: .shortcutApplicationIDs) ?? []", "strict-decode"),
     ("preferences", "result.shortcutApplicationIDs = []", "", "launch-isolation"),
     ("preferences", "next.shortcutApplicationIDs = shortcutApplicationIDs", "", "setting-retention"),
-    ("store", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut, .swapApplicationShortcuts:", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut:", "retired-gate"),
+    ("store", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationEnabled,\n                 .setApplicationInterception, .setApplicationShortcut, .swapApplicationShortcuts:", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut:", "retired-gate"),
     ("store", "guard !bundleID.trimmingCharacters", "if !bundleID.trimmingCharacters", "directory-validation"),
     ("store", "if !next.shortcutApplicationIDs.contains(bundleID)", "if true", "append-once"),
     ("store", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }", "", "ordered-removal"),
-    ("store", "tidyRatios = false\n        case .setApplicationEnabled", "tidyRatios = true\n        case .setApplicationEnabled", "ratio-isolation"),
+    ("store", "tidyRatios = false\n        case let .setApplicationEnabled", "tidyRatios = true\n        case let .setApplicationEnabled", "ratio-isolation"),
     ("store", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }", "", "edge-ratio-isolation"),
     ("store", "guard next != preferences || originalWrite != nil || ringWrite != nil || page != snapshot.page || filter != snapshot.filter else", "guard true else", "suite-write-not-short-circuited"),
     ("store", "try JSONEncoder().encode(next).write(to: url, options: .atomic)", "", "transaction-order"),
     ("store", "headerApplicationIDs: callerHeaderIDs,", "headerApplicationIDs: snapshot.headerApplicationIDs,", "immutable-seed"),
     ("store", "(headerApplicationIDs + preferences.shortcutApplicationIDs).filter", "headerApplicationIDs.filter", "header-consumption"),
     ("store", "availableIDs.contains($0) && seen.insert($0).inserted", "seen.insert($0).inserted", "header-consumption"),
-    ("store", "case .setApplicationEnabled, .openApplication:", "case .openApplication:", "old-refusals"),
-    ("store", '? .unconnected("应用激活开关和完整详情尚未接入") : app.connection', '? .connected : app.connection', "activation-not-connected"),
+    ("store", "case .openApplication:", "case .openApplication where false:", "old-refusals"),
+    ("store", ': .originalStored("独立应用覆盖已保存；系统服务请求接管与跳转提示 consumer 尚未接通")', ': .connected', "activation-not-connected"),
     ("components", "onAction(.setApplicationShortcut(bundleID:", "onAction(.setApplicationEnabled(bundleID:", "shortcut-toggle"),
     ("root", "try handler(bundleID)", "return", "existing-launch-path"),
     ("components", "onAction(.swapApplicationShortcuts(", "onLaunchApplication(", "reorder-not-launch"),
@@ -247,9 +309,10 @@ expected_changed |= {
     "source/TwinPaneRingItemLayout.swift", "source/TwinPanePinnedSelection.swift", "source/TwinPaneRingTripleTap.swift",
     "source/TPGeometry.c", "source/TPGeometry.h", "source/TPNativeCanvasView.swift",
     "source/TPRuntimeLaunchConfiguration.swift", "source/TPRuntimeRingController.swift", "source/TPRuntimeRingRootView.swift",
-    "source/TPGestureContract.swift", "source/TPCardContent.swift", "source/TPWindowStackController.swift",
+    "source/TPGestureContract.swift", "source/TPCardContent.swift", "source/TPWindowStackController.swift", "source/TPWindowStackView.swift",
     "source/TPRuntimeWindowHost.swift", "source/TPRuntimeFirstLaunch.swift", "source/TPCardViewController.swift",
     "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPSettingsModelMain.swift", "ui/Tests/TPCardContentChecks.swift"}
+expected_changed.add('source/TwinPaneRingDragGesture.swift')
 assert set(changed) == expected_changed, ("unexpected production change", sorted(set(changed)-expected_changed), sorted(expected_changed-set(changed)))
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())
@@ -259,3 +322,64 @@ for token in ["TPRuntimeSettingsEntry.makeHostStore", "store.apply(.setApplicati
               "store.$state.dropFirst().sink", "blocked.$state.dropFirst().sink", "store.preferences.forLaunch", ".setApplicationEnabled(bundleID:"]:
     assert token in swift_tests, ("production Swift test missing", token)
 print("APPLE_SWIFT_TEST_SOURCE_PRESENT execution=NOT_RUN build=NOT_RUN privateLaunch=NOT_TESTED")
+
+# A40 semantic integration: source contracts, not UIKit/runtime evidence.
+panel = WINDOW_HOST.split('func showLaunchLayers(',1)[1].split('private func revealLaunchCancel(',1)[0]
+assert 'let canvas = stack.viewIfLoaded' in panel and 'synchronizeCanvasBasis() else' in panel
+assert 'canvas.addSubview(panel)' in panel and 'prior.superview === canvas' in panel
+assert 'window.addSubview(panel)' not in panel and 'window.insertSubview(panel' not in panel
+assert 'canvas.bounds.contains(frame)' in panel
+assert 'canvas.bringSubviewToFront(button)' in WINDOW_HOST
+assert 'self.window.bringSubviewToFront(label)' in WINDOW_HOST
+close = CARD_CONTROLLER.split('public func beginClosing(',1)[1].split('/// Owner-driven mini entry.',1)[0]
+fallback = close.split('withCapInsets: .zero) else {',1)[1].split('if retired { return true }',1)[0]
+assert 'NSLog(' in fallback and 'try stack.removeCard(self)' in fallback and 'return true' in fallback
+assert 'throw ' not in fallback, 'Animation unavailability must not veto a close'
+assert 'snapshot.isUserInteractionEnabled = false' in close and 'snapshot.accessibilityElementsHidden = true' in close
+assert 'snapshot.clipsToBounds = true' in close and 'snapshot.frame = frame' in close
+assert 'catch { snapshot.removeFromSuperview(); throw error }' in close
+assert close.index('do { try stack.removeCard(self) }') < close.index('if UIAccessibility.isReduceMotionEnabled') < close.index('UIView.animateKeyframes(')
+reduced = close.split('if UIAccessibility.isReduceMotionEnabled {',1)[1].split('let blur =',1)[0]
+assert 'UIView.animate(withDuration: 0.12' in reduced and 'snapshot.alpha = 0' in reduced
+assert all(token not in reduced for token in ['snapshot.center =', 'snapshot.transform =', 'UIBlurEffect', 'UIVisualEffectView'])
+flight = close.split('if UIAccessibility.isReduceMotionEnabled',1)[1]
+assert all(token not in flight for token in ['self', 'sceneHost', 'root.', 'stack.', 'asyncAfter', 'while '])
+assert close.count('completion: { _ in snapshot.removeFromSuperview() }') == 2
+marks = CARD_RENDERER.split('private struct TPOriginalCornerMarks',1)[1].split('private struct TPTransientGesture',1)[0]
+assert marks.index('path.move(to:') < marks.index('path.addArc(')
+assert '暂不支持重启应用' in CARD_RENDERER and 'unsupportedRestart=capture.id' in CARD_RENDERER
+print('A40_INTEGRATION_SOURCE_CONTRACT_PASS fixedCanvas=true snapshotFallback=true retireBeforeFlight=true reduceMotion=true swiftExecuted=false')
+animation = (Path(__file__).resolve().parent / 'TPAnimationUIKitChecks.swift').read_text()
+cloud = (Path(__file__).resolve().parents[1] / 'CloudMain.swift').read_text()
+runner = (Path(__file__).resolve().parents[1] / 'run_simulator.py').read_text()
+assert len(re.findall(r'\btry check\(', animation)) == 8 and 'guard checks == 8' in animation
+assert 'flights.count == 1 && flights.allSatisfy' in animation and 'native.window == nil' in animation
+assert '650_000_000' in animation and 'link?.invalidate(); link = nil' in animation
+assert 'TPAnimationUIKitChecks.run(in: stack)' in cloud
+assert 'TWINPANE_NATIVE_LAYOUT_REUSE_PASS unchangedWrites=0 resized=true actualUIKit=true realScene=false' in animation
+assert 'TWINPANE_ANIMATION_LIFECYCLE_PASS checks=8 realScene=false systemTouch=false physicalFrameRateValidated=false' in cloud
+marker = 'TWINPANE_ANIMATION_LIFECYCLE_PASS checks=8 realScene=false systemTouch=false physicalFrameRateValidated=false'
+assert cloud.count(marker) == runner.count(marker) == 1
+assert runner.count('TPAnimationUIKitChecks.swift') == 1 and "*extra_swift])" in runner
+assert "'tests/'+name in test_hashes" in runner and "shutil.copyfile(D/'tests'/name,S/name)" in runner
+assert "script.replace(anchor,anchor.replace('RingOwnedChecks.swift','RingOwnedChecks.swift '+additional,1))" in runner
+print('A40_ANIMATION_FIXTURE_WIRED_PASS checks=8 swiftExecuted=false physicalFrameRateValidated=false')
+model_source = (STAGE / 'source/TPWindowModel.swift').read_text()
+release_gate = model_source.split('func consumeSingleRelease(',1)[1].split('// An eligible release',1)[0]
+consume_gate = model_source.split('func consumeShortRelease(',1)[1].split('@discardableResult',1)[0]
+assert 'duration < TPGestureContract.longPressMinimumDuration' in release_gate
+assert 'endingGesture(origin:capture.origin,time:time,epoch:capture.epoch) == capture' in release_gate
+assert 'return consumeShortRelease(capture,translation:translation)' in release_gate
+assert 'consumedHomeTap != capture.id' in consume_gate and 'consumedHomeTap=capture.id' in consume_gate
+assert consume_gate.index('consumedHomeTap != capture.id') < consume_gate.index('consumedHomeTap=capture.id')
+assert 'defer { if model.gestureCapture == capture { model.gestureCapture=nil } }' in single
+print('A40_SINGLE_CONTACT_SOURCE_CONTRACT_PASS sharedReceipt=true consumeOnce=true swiftExecuted=false')
+ring_drag = (STAGE / 'source/TwinPaneRingDragGesture.swift').read_text()
+ring_changed = ring_drag.split('.onChanged {',1)[1].split('.onEnded {',1)[0]
+assert ring_changed.count('state.wrappedValue.dragChanged(translation: translation)') == 1
+assert 'withAnimation' not in ring_changed and 'Transaction(animation' not in ring_changed
+print('A40_RING_DIRECT_TRACKING_SOURCE_CONTRACT_PASS sampleAnimation=false swiftExecuted=false systemTouch=false')
+assert 'static let closeFlightDuration: TimeInterval = 0.28' in CARD_CONTROLLER
+assert 'UIView.animateKeyframes(withDuration: Self.closeFlightDuration' in close
+assert 'closeFlightDuration == 0.28' in animation
+print('A40_CLOSE_FLIGHT_DURATION_PASS configured=0.28 referenceResponse=0.25 SwiftExecuted=false deviceParity=false')

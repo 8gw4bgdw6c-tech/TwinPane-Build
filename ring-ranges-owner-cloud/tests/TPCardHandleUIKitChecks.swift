@@ -55,6 +55,9 @@ import SwiftUI
             let gap = band > 16 ? (16 + band) / 2 : band / 2
             try edge(CGPoint(x:f.midX, y:f.minY-gap))
             try edge(CGPoint(x:f.midX-f.width/4, y:f.maxY+gap))
+            try edge(CGPoint(x:f.midX, y:f.maxY+gap))
+            try edge(CGPoint(x:f.maxX, y:f.maxY+band/4))
+            try edge(CGPoint(x:f.maxX, y:f.minY-band/4))
             let side = CGPoint(x:f.minX-gap, y:f.midY)
             if four { try edge(side) } else { try check(hit(side) == nil, "side indent blocked") }
             try check(hit(CGPoint(x:f.midX, y:f.minY-band-1)) == nil, "outside blocked")
@@ -62,6 +65,46 @@ import SwiftUI
             card.withdrawFloating()
             try check(hit(CGPoint(x:f.midX, y:f.minY-gap)) == nil, "withdrawn card intercepted edge")
             try stack.removeCard(card)
+            #if TP_RING_STATE_CHECKS
+            // Synchronous receiver substitute; the real bridge and stack decide retention.
+            let id = "demo.fullscreen"
+            let app = TPSettingsApplication(image:nil, title:id, bundleID:id, isSystem:false,
+                isCustom:false, isEnabled:false, connection:.connected)
+            func mount(_ scene: TPActionSceneFixture) throws -> TPCardViewController {
+                scene.clientBundle=id
+                scene.isValid=true
+                scene.isActive=true
+                scene.contentState=2
+                scene.listed=true
+                scene.hosting=true
+                let native=try scene.makeTestHost()
+                let owner=try TPCardViewController(checkingApplication:app, configuration:config,
+                    asIcon:false, checkingHost:native)
+                try stack.addCard(owner)
+                owner.checkActivity(.running)
+                return owner
+            }
+            let peer=TPActionSceneFixture(), target=TPActionSceneFixture()
+            let sibling=try mount(peer), active=try mount(target)
+            let oldRoot=active.viewIfLoaded
+            var refused=false
+            do { _ = try active.checkHomeFullscreen() } catch { refused=true }
+            try check(refused && target.fullscreenRequests == 1 && active.holdsScene(target) &&
+                active.parent === stack && oldRoot?.superview === canvas, "denied fullscreen lost owner")
+            target.acceptsFullscreen=true
+            target.duringFullscreen = { [weak active] in active?.cancelCurrentGesture() }
+            var stale=false
+            do { _ = try active.checkHomeFullscreen() } catch { stale=true }
+            try check(stale && target.fullscreenRequests == 2 && active.holdsScene(target) &&
+                active.parent === stack && oldRoot?.superview === canvas, "stale request consumed owner")
+            target.duringFullscreen=nil
+            try check(try active.checkHomeFullscreen(), "positive synchronous receipt rejected")
+            try check(target.fullscreenRequests == 3 && active.isRetired && !active.holdsScene(target) &&
+                oldRoot?.superview == nil && active.parent == nil && peer.fullscreenRequests == 0 &&
+                sibling.holdsScene(peer) && sibling.parent === stack && stack.ringWindowSnapshot().count == 1,
+                "fullscreen retained visual or removed same-bundle peer")
+            try stack.removeCard(sibling)
+            #endif
             modes += 1
         }
         return modes
