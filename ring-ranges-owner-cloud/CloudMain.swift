@@ -481,6 +481,12 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
 private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore,
                                  _ handle: TPRingEdgeHandleView, _ point: CGPoint) async throws {
     let carrier = window as? A31CarrierFixture
+    guard let ringRoot = handle.superview as? TPRuntimeRingRootView,
+          ringRoot.edgeHandles === handle,
+          let canvas = ringRoot.superview as? TPWindowStackView,
+          canvas.window === window, handle.window === window else {
+        throw RingOwnedChecks.Failure.assertion("Recovery fixture lost its exact mounted canvas")
+    }
     let id = "fixture.twinpane.recovery"
     let outside = CGPoint(x: 34, y: 27)
     let middle = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
@@ -491,12 +497,12 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
         window.subviews.first(where: { $0.accessibilityIdentifier == "TwinPane.launchError" }) as? UILabel
     }
     func button() -> UIButton? {
-        window.subviews.first(where: { $0 is TPWindowStackView })?.subviews.first(where: {
+        canvas.subviews.first(where: {
             $0.accessibilityIdentifier == "TwinPane.cancelWait"
         }) as? UIButton
     }
     func layers() -> UIView? {
-        window.subviews.first(where: { $0 is TPWindowStackView })?.subviews.first(where: {
+        canvas.subviews.first(where: {
             $0.accessibilityIdentifier == "TwinPane.launchLayers"
         })
     }
@@ -504,7 +510,11 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
         TPRuntimeFirstLaunch.waitingLaunch(for: id, settings: settings)
     }
     func released() -> Bool {
-        button() == nil && layers() == nil && waiting() == nil && window.hitTest(point, with: nil) === handle &&
+        canvas.window === window && ringRoot.superview === canvas && handle.superview === ringRoot &&
+            ringRoot.edgeHandles === handle &&
+            canvas.subviews.allSatisfy({ $0.accessibilityIdentifier != "TwinPane.cancelWait" &&
+                $0.accessibilityIdentifier != "TwinPane.launchLayers" }) &&
+            waiting() == nil && window.hitTest(point, with: nil) === handle &&
             window.hitTest(outside, with: nil) === previous && window.hitTest(middle, with: nil) === center &&
             window.rootViewController?.presentedViewController == nil
     }
@@ -526,7 +536,8 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
               current.frame.height == current.frame.width, current.frame.width <= 52,
               current.currentTitle == nil, current.currentImage != nil, current.accessibilityLabel == "取消打开浮窗",
               current.layer.cornerRadius == current.frame.width / 2, current.isEnabled, !current.isHidden,
-              (current.superview?.subviews.filter({ $0.accessibilityIdentifier == "TwinPane.cancelWait" }).count ?? 0) == 1,
+              current.superview === canvas, current.window === window,
+              canvas.subviews.filter({ $0.accessibilityIdentifier == "TwinPane.cancelWait" }).count == 1,
               window.hitTest(current.convert(CGPoint(x: current.bounds.midX, y: current.bounds.midY), to: window), with: nil) === current,
               window.hitTest(point, with: nil) !== handle, window.hitTest(outside, with: nil) === previous,
               window.hitTest(middle, with: nil) === center, window.rootViewController?.presentedViewController == nil else {
@@ -587,22 +598,78 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     candidates = [back, front]
     preview.fixtureLayerUpdate(scene)
     await afterMain()
-    guard let panel = layers(), !panel.isUserInteractionEnabled,
-          abs(panel.frame.midX - layout.initialFrame.midX) < 0.01,
-          abs(panel.frame.midY - layout.initialFrame.midY) < 0.01,
-          abs(panel.frame.width - layout.initialFrame.width) < 0.01,
-          abs(panel.frame.height - layout.initialFrame.height) < 0.01,
-          back.bounds.size == layout.referenceSize, abs(back.frame.width - panel.bounds.width) < 0.01,
-          panel.accessibilityElementsHidden, panel.clipsToBounds, panel.subviews.count == 2,
-          panel.subviews.first === back, panel.subviews.last === front, back.window === window,
-          window.hitTest(middle, with: nil) === center, window.hitTest(outside, with: nil) === previous,
-          preview.card == nil, !scene.isActive, updates == 2 else {
-        throw RingOwnedChecks.Failure.assertion("Inactive ordered preview missing or taking input")
+    let previewPanel = layers()
+    func viewID(_ view: UIView?) -> String {
+        guard let view else { return "nil" }
+        return "\(String(reflecting: type(of: view))) \(ObjectIdentifier(view))"
     }
-    if let carrier, let canvas = panel.superview as? TPWindowStackView {
+    let mountEvidence: [String: Any] = [
+        "borrowed": carrier != nil, "window": viewID(window), "canvas": viewID(canvas),
+        "rootController": window.rootViewController.map { String(reflecting: type(of: $0)) } ?? "nil",
+        "windowChildren": window.subviews.map { viewID($0) },
+        "canvasAncestors": Array(sequence(first: canvas as UIView, next: { $0.superview })).map { viewID($0) },
+        "handle": viewID(handle), "panel": viewID(previewPanel),
+        "panelCount": canvas.subviews.filter { $0.accessibilityIdentifier == "TwinPane.launchLayers" }.count,
+        "buttonCount": canvas.subviews.filter { $0.accessibilityIdentifier == "TwinPane.cancelWait" }.count,
+        "backParent": viewID(back.superview), "frontParent": viewID(front.superview),
+        "backWindow": viewID(back.window), "frontWindow": viewID(front.window),
+        "centerHit": viewID(window.hitTest(middle, with: nil)), "expectedCenterHit": viewID(center),
+        "outsideHit": viewID(window.hitTest(outside, with: nil)), "expectedOutsideHit": viewID(previous),
+        "waiting": waiting() === preview, "observer": scene.observer === preview,
+        "currentConfiguration": currentConfiguration, "inactive": !scene.isActive,
+        "noCard": preview.card == nil, "updates": updates
+    ]
+    let mountJSON = try JSONSerialization.data(withJSONObject: mountEvidence, options: [.sortedKeys])
+    print("TWINPANE_PREVIEW_MOUNT " + String(decoding: mountJSON, as: UTF8.self))
+    guard let panel = previewPanel else {
+        throw RingOwnedChecks.Failure.assertion("Inactive ordered preview absent; see TWINPANE_PREVIEW_MOUNT")
+    }
+    let previewChecks: [String: Bool] = [
+        "exactCanvas": panel.superview === canvas,
+        "panelWindow": panel.window === window,
+        "uniquePanel": canvas.subviews.filter { $0.accessibilityIdentifier == "TwinPane.launchLayers" }.count == 1,
+        "passive": !panel.isUserInteractionEnabled,
+        "midX": abs(panel.frame.midX - layout.initialFrame.midX) < 0.01,
+        "midY": abs(panel.frame.midY - layout.initialFrame.midY) < 0.01,
+        "width": abs(panel.frame.width - layout.initialFrame.width) < 0.01,
+        "height": abs(panel.frame.height - layout.initialFrame.height) < 0.01,
+        "referenceBounds": back.bounds.size == layout.referenceSize,
+        "scaledWidth": abs(back.frame.width - panel.bounds.width) < 0.01,
+        "accessibilityHidden": panel.accessibilityElementsHidden,
+        "clipped": panel.clipsToBounds,
+        "layerCount": panel.subviews.count == 2,
+        "firstLayer": panel.subviews.first === back,
+        "lastLayer": panel.subviews.last === front,
+        "window": back.window === window,
+        "centerHit": window.hitTest(middle, with: nil) === center,
+        "outsideHit": window.hitTest(outside, with: nil) === previous,
+        "noCard": preview.card == nil,
+        "inactive": !scene.isActive,
+        "sampleCount": updates == 2
+    ]
+    let failedPreviewChecks = previewChecks.keys.sorted().filter { previewChecks[$0] == false }
+    let previewEvidence: [String: Any] = [
+        "borrowed": carrier != nil, "checks": previewChecks, "failed": failedPreviewChecks,
+        "panelFrame": [panel.frame.minX, panel.frame.minY, panel.frame.width, panel.frame.height],
+        "expectedFrame": [layout.initialFrame.minX, layout.initialFrame.minY,
+                          layout.initialFrame.width, layout.initialFrame.height],
+        "backBounds": [back.bounds.width, back.bounds.height],
+        "expectedReference": [layout.referenceSize.width, layout.referenceSize.height],
+        "backFrame": [back.frame.minX, back.frame.minY, back.frame.width, back.frame.height],
+        "windowBounds": [window.bounds.width, window.bounds.height],
+        "canvasBounds": [canvas.bounds.width, canvas.bounds.height],
+        "updates": updates
+    ]
+    let previewJSON = try JSONSerialization.data(withJSONObject: previewEvidence, options: [.sortedKeys])
+    print("TWINPANE_PREVIEW_CONDITIONS " + String(decoding: previewJSON, as: UTF8.self))
+    guard failedPreviewChecks.isEmpty else {
+        throw RingOwnedChecks.Failure.assertion(
+            "Inactive ordered preview failed: " + failedPreviewChecks.joined(separator: ","))
+    }
+    if let carrier {
         let cancel = try await revealed(preview)
         let fixed = window.screen.fixedCoordinateSpace
-        let expectedCancel = cancel.center
+        let expectedCancel = cancel.convert(CGPoint(x: cancel.bounds.midX, y: cancel.bounds.midY), to: fixed)
         // Transform only the test-owned carrier; production must never rotate it.
         for angle in [CGFloat.zero, CGFloat.pi, CGFloat.zero] {
             carrier.transform = CGAffineTransform(rotationAngle: angle)
