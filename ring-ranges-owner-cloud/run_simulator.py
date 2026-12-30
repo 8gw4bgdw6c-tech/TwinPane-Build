@@ -1,5 +1,4 @@
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
 import base64,difflib,hashlib,json,os,plistlib,platform,re,shutil,struct,subprocess,tarfile,tempfile,time,traceback
 D=Path(__file__).resolve().parent; O=D/'simulator-output'; O.mkdir(exist_ok=True)
 B=D; F=D
@@ -98,9 +97,24 @@ try:
     clang=run('clang',['xcrun','--sdk','iphonesimulator','--find','clang']).strip();tool=Path(clang).parent
     arch=platform.machine();assert arch in ('x86_64','arm64'),arch
     target=f'{arch}-apple-ios16.3-simulator'
+    # Timestamp the original shell commands; keep flags, inputs and exit checks intact.
+    for anchor, phase in [('/usr/bin/clang -target "$TARGET" -isysroot "$SDK" -O2 -c', 'geometry'),
+                          ('/usr/bin/clang -target "$TARGET" -isysroot "$SDK" -O2 -fobjc-arc', 'material'),
+                          ('  /usr/bin/clang++ -target', 'native:$COMPONENT'),
+                          ('/usr/bin/swiftc -target "$TARGET" -sdk "$SDK" -module-cache-path', 'swift-wmo'),
+                          ('test -s build/state-tests/TwinPaneStateSwift.o', 'object-check'),
+                          ('test -s build/state-tests/RingOwnedChecks', 'link-check')]:
+        assert script.count(anchor)==1,anchor
+        script=script.replace(anchor, f'echo "TP_SIM_PHASE $(/bin/date +%s) {phase}"\n'+anchor)
     script=script.replace('/usr/bin/clang++',str(tool/'clang++')).replace('/usr/bin/clang ',clang+' ').replace('/usr/bin/swiftc',str(tool/'swiftc'))
     (S/'test-simulator.sh').write_text(script);(O/'GENERATED_SCRIPT.sh').write_text(script)
     run('xcode',['xcodebuild','-version']);run('swift',[str(tool/'swiftc'),'--version'])
+    run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.3','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
+    app=O/'TwinPaneChecks.app';app.mkdir();executable=app/'TwinPaneChecks'
+    shutil.copyfile(S/'build/state-tests/RingOwnedChecks',executable);executable.chmod(0o755)
+    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.3','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False,'UISceneConfigurations':{'UIWindowSceneSessionRoleApplication':[{'UISceneConfigurationName':'TwinPaneCloud','UISceneDelegateClassName':'TwinPaneRingChecks.CloudTestSceneDelegate'}]}}}
+    (app/'Info.plist').write_bytes(plistlib.dumps(plist,sort_keys=True))
+    run('codesign-simulator-shell',['codesign','--force','--sign','-',str(app)])
     runtime_info=json.loads(run('runtimes',['xcrun','simctl','list','runtimes','--json']))
     runtimes=[r for r in runtime_info['runtimes'] if r.get('isAvailable') and r['version']=='18.5' and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-')]
     assert len(runtimes)==1,runtime_info;runtime=runtimes[0]
@@ -108,16 +122,7 @@ try:
     device_type=next(t for t in types if t['name']=='iPhone 16')
     udid=run('create',['xcrun','simctl','create','TwinPaneCloudChecks',device_type['identifier'],runtime['identifier']]).strip()
     result.update({'simulatorUDID':udid,'runtime':runtime,'target':target,'sdk_version':version})
-    run('boot',['xcrun','simctl','boot',udid])
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        ready=pool.submit(run,'bootstatus',['xcrun','simctl','bootstatus',udid,'-b'],timeout=480)
-        run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.3','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
-        ready.result()
-    app=O/'TwinPaneChecks.app';app.mkdir();executable=app/'TwinPaneChecks'
-    shutil.copyfile(S/'build/state-tests/RingOwnedChecks',executable);executable.chmod(0o755)
-    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.3','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False,'UISceneConfigurations':{'UIWindowSceneSessionRoleApplication':[{'UISceneConfigurationName':'TwinPaneCloud','UISceneDelegateClassName':'TwinPaneRingChecks.CloudTestSceneDelegate'}]}}}
-    (app/'Info.plist').write_bytes(plistlib.dumps(plist,sort_keys=True))
-    run('codesign-simulator-shell',['codesign','--force','--sign','-',str(app)])
+    run('boot',['xcrun','simctl','boot',udid]);run('bootstatus',['xcrun','simctl','bootstatus',udid,'-b'],timeout=480)
     run('install',['xcrun','simctl','install',udid,str(app)])
     container=Path(run('container',['xcrun','simctl','get_app_container',udid,plist['CFBundleIdentifier'],'data']).strip())
     documents=container/'Documents'
