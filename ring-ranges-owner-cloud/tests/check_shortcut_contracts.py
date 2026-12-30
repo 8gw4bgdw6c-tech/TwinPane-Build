@@ -47,17 +47,28 @@ def contracts(src):
     require("independent-action", "case setApplicationShortcut(bundleID: String, enabled: Bool)" in m)
     require("retired-gate", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationEnabled,\n                 .setApplicationInterception, .setApplicationShortcut, .swapApplicationShortcuts:" in s)
     branch = s.split("case let .setApplicationShortcut(bundleID, enabled):", 1)[-1].split("case let .setApplicationEnabled", 1)[0]
-    require("directory-validation", "guard !bundleID.trimmingCharacters" in branch and
+    require("directory-validation", "guard TPWindowPreferences.validShortcutID(bundleID)" in branch and
             "snapshot.applications.contains(where: { $0.bundleID == bundleID })" in branch)
     require("append-once", "if !next.shortcutApplicationIDs.contains(bundleID) { next.shortcutApplicationIDs.append(bundleID) }" in branch)
     require("ordered-removal", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }" in branch)
-    require("ratio-isolation", branch.count("tidyRatios = false") == 2 and "if tidyRatios && next.tidyCustom" in s)
-    require("edge-ratio-isolation", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }" in s)
+    require("ratio-isolation", branch.count("tidyOverrides = false") == 2 and "if tidyOverrides && next.tidyCustom" in s)
+    require("edge-ratio-isolation", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyOverrides = false }" in s)
+    require("all-app-override-cleanup", all(part in s for part in (
+        'if next.applicationRatios[id] == globalRatio { next.applicationRatios[id] = nil }',
+        'if next.applicationActivation[id] == globalActivation { next.applicationActivation[id] = nil }',
+        'if next.applicationInterception[id] == globalInterception { next.applicationInterception[id] = nil }')))
+    require("candidate-global-cleanup", all(part in s for part in (
+        'if let write = originalWrite, case .flag(let value) = write.value',
+        'if write.id == TPSettingsCatalog.ID.floatingActivation.rawValue { globalActivation = value }',
+        'if write.id == TPSettingsCatalog.ID.interceptor.rawValue { globalInterception = value }')))
+    require("no-browse-cleanup", 'if tidyOverrides && next.tidyCustom && (next != preferences || originalWrite != nil)' in s)
     noop = s.find("guard next != preferences || originalWrite != nil || ringWrite != nil || page != snapshot.page || filter != snapshot.filter else")
     candidate = s.find("let candidate = try Self.makeSnapshot")
-    write = s.find("try JSONEncoder().encode(next).write(to: url, options: .atomic)")
+    write = s.find("try bytes.write(to: url, options: .atomic)")
     commit = s.find("state = State(preferences: next, snapshot: candidate)")
-    require("transaction-order", 0 <= noop < candidate < write < commit)
+    encode = s.find("let bytes = try JSONEncoder().encode(next)")
+    unchanged = s.find("guard try Self.readJSON(url) == persistedJSON else")
+    require("transaction-order", 0 <= noop < candidate < encode < unchanged < write < commit)
     require("suite-write-not-short-circuited", "guard next != preferences || originalWrite != nil || ringWrite != nil || page != snapshot.page || filter != snapshot.filter else" in s)
     require("immutable-seed", "private let callerHeaderIDs: [String]" in s and
             s.count("headerApplicationIDs: callerHeaderIDs,") == 2 and
@@ -129,11 +140,17 @@ assert 'target !== self else { return nil }' in CANVAS
 assert 'bar.windowScene === scene' in WINDOW_HOST and 'bars.count == 1' in WINDOW_HOST and '"StatusBarGroup"' in WINDOW_HOST
 assert 'makeKeyAndVisible' not in WINDOW_HOST and 'keyWindow' not in WINDOW_HOST
 assert 'input.handleRects.contains(where: { $0.contains(point) }) { return false }' in WINDOW_HOST
-edge_gesture = EDGE_EDITOR.split('private func gesture(right: Bool, moving: Bool)', 1)[1].split('static func frame(', 1)[0]
+edge_gesture = EDGE_EDITOR.split('private func gesture(right: Bool)', 1)[1].split('static func frame(', 1)[0]
 edge_end = edge_gesture.split('.onEnded { value in', 1)[1].split('\n            }', 1)[0]
 assert 'guard let edit = drag' not in edge_end and 'guard let edit = commitDrag' in edge_end, 'Final commit must use its own gesture identity, not transient preview state'
-assert 'commitDrag = current' in edge_gesture
-assert 'Self.adjusted(' in edge_end and 'translation: value.translation' in edge_end
+assert 'commitDrag = current' in edge_gesture.split('.onChanged', 1)[1].split('.onEnded', 1)[0]
+assert 'commitDrag =' not in edge_gesture.split('.updating($drag)', 1)[1].split('.onChanged', 1)[0]
+assert 'range(edit, translation: value.translation)' in edge_end
+edge_range = EDGE_EDITOR.split('private func range(_ edit: Drag, translation: CGSize)', 1)[1].split('private func gesture(', 1)[0]
+assert 'Self.adjusted(' in edge_range and 'edit.initialRegions' in edge_range
+assert 'canvas: edit.initialCanvas' in edge_range and 'direction: edit.initialDirection' in edge_range
+assert all(value in edge_end for value in ('edit.start == value.startLocation', 'edit.initialRegions == regions', 'edit.initialCanvas == canvas', 'edit.initialDirection == direction'))
+assert EDGE_EDITOR.count('.gesture(gesture(right: right))') == 1
 # The system maps clientSettings.layers to ordered FBSceneLayer objects before notifying.
 active_reader = SCENE_HOST.split('- (BOOL)sampleOriginalLayersForScene:(id)scene error:(NSError **)error {', 1)[1].split('\n}', 1)[0]
 assert '_closed || scene != _scene || !_view' in active_reader and 'TPReadOrderedLayers(scene, _originalSourceLayers' in active_reader
@@ -231,13 +248,14 @@ mutations = [
     ("preferences", "result.shortcutApplicationIDs = []", "", "launch-isolation"),
     ("preferences", "next.shortcutApplicationIDs = shortcutApplicationIDs", "", "setting-retention"),
     ("store", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationEnabled,\n                 .setApplicationInterception, .setApplicationShortcut, .swapApplicationShortcuts:", "case .setOption, .setRingParameter, .setApplicationRatio, .setApplicationShortcut:", "retired-gate"),
-    ("store", "guard !bundleID.trimmingCharacters", "if !bundleID.trimmingCharacters", "directory-validation"),
+    ("store", "case let .setApplicationShortcut(bundleID, enabled):\n            guard TPWindowPreferences.validShortcutID(bundleID)", "case let .setApplicationShortcut(bundleID, enabled):\n            guard true", "directory-validation"),
     ("store", "if !next.shortcutApplicationIDs.contains(bundleID)", "if true", "append-once"),
     ("store", "next.shortcutApplicationIDs.removeAll { $0 == bundleID }", "", "ordered-removal"),
-    ("store", "tidyRatios = false\n        case let .setApplicationEnabled", "tidyRatios = true\n        case let .setApplicationEnabled", "ratio-isolation"),
-    ("store", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyRatios = false }", "", "edge-ratio-isolation"),
+    ("store", "tidyOverrides = false\n        case let .setApplicationEnabled", "tidyOverrides = true\n        case let .setApplicationEnabled", "ratio-isolation"),
+    ("store", "if id == TPSettingsCatalog.ID.triggerEdge.rawValue { tidyOverrides = false }", "", "edge-ratio-isolation"),
     ("store", "guard next != preferences || originalWrite != nil || ringWrite != nil || page != snapshot.page || filter != snapshot.filter else", "guard true else", "suite-write-not-short-circuited"),
-    ("store", "try JSONEncoder().encode(next).write(to: url, options: .atomic)", "", "transaction-order"),
+    ("store", "guard try Self.readJSON(url) == persistedJSON else", "guard true else", "transaction-order"),
+    ("store", "try bytes.write(to: url, options: .atomic)", "", "transaction-order"),
     ("store", "headerApplicationIDs: callerHeaderIDs,", "headerApplicationIDs: snapshot.headerApplicationIDs,", "immutable-seed"),
     ("store", "(headerApplicationIDs + preferences.shortcutApplicationIDs).filter", "headerApplicationIDs.filter", "header-consumption"),
     ("store", "availableIDs.contains($0) && seen.insert($0).inserted", "seen.insert($0).inserted", "header-consumption"),
@@ -250,6 +268,10 @@ mutations = [
     ("store", "try originalBridge.writeApplicationIDs(", "try droppedWriter(", "apps-write"),
     ("store", "guard Set(headerApplicationIDs).count == headerApplicationIDs.count", "guard true", "caller-seed-validation"),
     ("components", "ratioPreferences: TPWindowPreferences?, shortcutEnabled: Bool? = nil,", "ratioPreferences: TPWindowPreferences?, shortcutEnabled: Bool?,", "row-initializer-compatible"),
+    ("store", "if next.applicationActivation[id] == globalActivation { next.applicationActivation[id] = nil }", "", "all-app-override-cleanup"),
+    ("store", "if next.applicationInterception[id] == globalInterception { next.applicationInterception[id] = nil }", "", "all-app-override-cleanup"),
+    ("store", "if write.id == TPSettingsCatalog.ID.floatingActivation.rawValue { globalActivation = value }", "", "candidate-global-cleanup"),
+    ("store", "if tidyOverrides && next.tidyCustom && (next != preferences || originalWrite != nil)", "if next.tidyCustom", "no-browse-cleanup"),
 ]
 for key, old, new, expected in mutations:
     assert old in SOURCES[key], (key, old)
@@ -345,8 +367,10 @@ assert all(token not in reduced for token in ['snapshot.center =', 'snapshot.tra
 flight = close.split('if UIAccessibility.isReduceMotionEnabled',1)[1]
 assert all(token not in flight for token in ['self', 'sceneHost', 'root.', 'stack.', 'asyncAfter', 'while '])
 assert close.count('completion: { _ in snapshot.removeFromSuperview() }') == 2
-marks = CARD_RENDERER.split('private struct TPOriginalCornerMarks',1)[1].split('private struct TPTransientGesture',1)[0]
-assert marks.index('path.move(to:') < marks.index('path.addArc(')
+assert 'TPOriginalCornerMarks' not in CARD_RENDERER
+assert '.stroke(Color.black' not in CARD_RENDERER
+assert '.clipShape(RoundedRectangle(cornerRadius:c.cornerRadius,style:.continuous))' in CARD_RENDERER
+assert '.gesture(edgeGesture(canvas:canvas,epoch:gestureEpoch,frame:base))' in CARD_RENDERER
 assert '暂不支持重启应用' in CARD_RENDERER and 'unsupportedRestart=capture.id' in CARD_RENDERER
 print('A40_INTEGRATION_SOURCE_CONTRACT_PASS fixedCanvas=true snapshotFallback=true retireBeforeFlight=true reduceMotion=true swiftExecuted=false')
 animation = (Path(__file__).resolve().parent / 'TPAnimationUIKitChecks.swift').read_text()

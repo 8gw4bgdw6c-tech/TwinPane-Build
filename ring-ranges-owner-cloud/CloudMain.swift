@@ -57,6 +57,8 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 print("TWINPANE_ACTIVE_SCENE_UIKIT_PASS actualHost=true actualRing=true privateDirectory=false")
                 print("TWINPANE_PHASE state")
                 let count = try RingOwnedChecks.run()
+                let keyboardLifecycleChecks = try TPKeyboardLifecycleChecks.run()
+                let keyboardRouteChecks = try TPKeyboardLifecycleChecks.runRoute()
                 print("TWINPANE_PHASE completion")
                 let completionChecks = try await checkInitialCompletionRouting()
                 print("TWINPANE_PHASE entry")
@@ -107,6 +109,8 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 print("TWINPANE_ANIMATION_LIFECYCLE_PASS checks=8 realScene=false systemTouch=false physicalFrameRateValidated=false")
                 result = ["status": "REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS", "assertions": count,
                           "edgeRangeChecks": edgeCount, "cardGestureChecks": gestureCount,
+                          "keyboardLifecycleChecks": keyboardLifecycleChecks,
+                          "keyboardRouteChecks": keyboardRouteChecks,
                           "ringShortcutFixture": true,
                           "mountedHandles": mountedHandles,
                           "TPGesturePortChecks": countTPGesturePortChecks,
@@ -443,6 +447,8 @@ private func checkActiveSceneBootstrap(in scene: UIWindowScene) async throws -> 
     guard !mountedController.presentation.isVisible, !edge.input.trackingHandle else {
         throw RingOwnedChecks.Failure.assertion("Borrowed-window cancellation retained the live sequence")
     }
+    try TPTriggerBasisUIKitChecks.run(in: borrowed, canvas: canvas, edge: edge, settings: restored)
+    print("TWINPANE_TRIGGER_BASIS_OVERLAP_PASS directions=3 transforms=2 cardOverlap=true settingsBlocked=true systemTouch=false")
     // Exercise the real host/window/hit-test code, but not physical UITouch or
     // SpringBoard. The same portrait bottom point must survive carrier inversion.
     let fixed = scene.screen.fixedCoordinateSpace

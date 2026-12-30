@@ -58,6 +58,24 @@ import SwiftUI
             try edge(CGPoint(x:f.midX, y:f.maxY+gap))
             try edge(CGPoint(x:f.maxX, y:f.maxY+band/4))
             try edge(CGPoint(x:f.maxX, y:f.minY-band/4))
+            // The rounded cutouts lie inside the native representable's layout
+            // rectangle. Outer-gap samples alone never exercised this overlap.
+            let radius = values.cornerRadius * f.width / values.referenceSize.width
+            let inset = radius * 0.15
+            let cutouts = [
+                CGPoint(x:f.minX+inset, y:f.minY+inset),
+                CGPoint(x:f.maxX-inset, y:f.minY+inset),
+                CGPoint(x:f.maxX-inset, y:f.maxY-inset),
+                CGPoint(x:f.minX+inset, y:f.maxY-inset)
+            ]
+            let contentPath = UIBezierPath(roundedRect:f, cornerRadius:radius)
+            for point in cutouts {
+                try check(f.contains(point) && !contentPath.contains(point), "cutout fixture is not outside rounded content")
+                try edge(point)
+            }
+            try check(hit(CGPoint(x:f.midX, y:f.midY)) === button, "front edge ring stole native center")
+            try check(hit(CGPoint(x:f.minX+1, y:f.midY)) === button, "front edge ring stole native side")
+            print("TWINPANE_CARD_ROUNDED_CUTOUT_PASS corners=4 fourEdges=\(four) nativePreserved=true systemTouch=false")
             let side = CGPoint(x:f.minX-gap, y:f.midY)
             if four { try edge(side) } else { try check(hit(side) == nil, "side indent blocked") }
             try check(hit(CGPoint(x:f.midX, y:f.minY-band-1)) == nil, "outside blocked")

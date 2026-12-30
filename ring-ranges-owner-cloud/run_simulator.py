@@ -18,7 +18,23 @@ def run(label,argv,**kwargs):
     print(label,cp.returncode,flush=True)
     if cp.returncode: raise RuntimeError(f'{label} exit={cp.returncode}; see captured diagnostics')
     return (O/(label+'.stdout')).read_text()
+def run_touch_suite():
+    # Single invocation on the same booted simulator, separate unmodified app sources.
+    ui_tools = D/'edge-xcuitest'
+    ui_project = O/'edge-ui-project'
+    ui_results = O/'edge-ui-results'
+    run('edge-ui-generate', ['python3', str(ui_tools/'generate_project.py'), '--stage', str(ui_stage),
+        '--tests', str(D/'tests'), '--output', str(ui_project)])
+    run('edge-ui-static-contract', ['python3', str(ui_tools/'verify_project.py'), str(ui_project)])
+    run('edge-ui-real-touch', ['python3', str(ui_tools/'run_xcuitest.py'),
+        '--project', str(ui_project/'TPTriggerEditor.xcodeproj'), '--output', str(ui_results),
+        '--destination-id', udid, '--execute'], timeout=2100)
+    ui_result = json.loads((ui_results/'RESULT.json').read_text())
+    assert ui_result['status'] == 'FIVE_REAL_XCUITESTS_PASSED_NOT_DEVICE_ACCEPTANCE', ui_result
+    result['edge_ui'] = ui_result
+
 result={'status':'SIMULATOR_NOT_RUN','product_signing':False,'device_access':False}
+ui_started=False
 try:
     m=json.loads((B/'INPUT_MANIFEST.json').read_text());a=json.loads((B/'ARCHIVE.json').read_text())
     data=base64.b64decode(''.join(p.read_text().strip() for p in sorted(B.glob('twinpane-stage.tar.gz.b64.*'))),validate=True)
@@ -29,8 +45,11 @@ try:
         for member in z.getmembers():
             p=Path(member.name);assert member.isfile() and not p.is_absolute() and '..' not in p.parts
             dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.extractfile(member).read())
-    assert len(m['stage_files'])==106 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
+    assert len(m['stage_files'])==123 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
     for n,h in m['stage_files'].items(): assert sha((S/n).read_bytes())==h,n
+    # Preserve the exact unadapted source for the separate, long-lived UI-test app.
+    ui_stage = root/'edge-ui-source'
+    shutil.copytree(S, ui_stage)
     test=S/'ui/Tests/RingOwnedChecks.swift';original=test.read_text()
     replacements=[('@main\n',''),('static func main() throws {','static func run() throws -> Int {'),
         ('CommandLine.arguments[1]','FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].path'),
@@ -59,7 +78,7 @@ try:
     shutil.copyfile(D/'tests/TPApplicationShortcutChecks.swift',S/'TPApplicationShortcutChecks.swift')
     shutil.copyfile(D/'tests/TPRenderedDirectoryCheck.swift',S/'TPRenderedDirectoryCheck.swift')
     extra_swift = ['TPSettingsVisualChecks.swift', 'TPEdgeRangeChecks.swift', 'TPRingShortcutChecks.swift', 'TPCardGestureChecks.swift']
-    extra_swift += ['TPGesturePortChecks.swift', 'TPCardHandleUIKitChecks.swift', 'TPCardCornerChecks.swift', 'TPMiniPortChecks.swift', 'TPAnimationUIKitChecks.swift']
+    extra_swift += ['TPKeyboardLifecycleChecks.swift', 'TPGesturePortChecks.swift', 'TPCardHandleUIKitChecks.swift', 'TPCardCornerChecks.swift', 'TPMiniPortChecks.swift', 'TPAnimationUIKitChecks.swift', 'TPTriggerBasisUIKitChecks.swift']
     for name in extra_swift:
         assert 'tests/'+name in test_hashes
         shutil.copyfile(D/'tests'/name,S/name)
@@ -156,6 +175,21 @@ try:
     assert r['checksOutput'].splitlines().count('TWINPANE_INITIAL_COMPLETION_PASS checks=26 substitutedSettings=true systemSuccess=false')==1
     assert (O/'checks.stdout').read_bytes()==r['checksOutput'].encode('utf-8'),'Trace differs from atomic receipt'
     lines=r['checksOutput'].splitlines()
+    assert type(r['keyboardLifecycleChecks']) is int and r['keyboardLifecycleChecks']==26
+    assert lines.count('TWINPANE_KEYBOARD_LIFECYCLE_PASS checks=26 actualUIKit=true realPair=false realKeyboard=false')==1
+    assert type(r['keyboardRouteChecks']) is int and r['keyboardRouteChecks'] == 20
+    assert lines.count('TWINPANE_KEYBOARD_ROUTE_PASS checks=20 actualUIKit=true realPair=false realKeyboard=false') == 1
+    assert lines.count('TWINPANE_MIXED_SHORTCUT_PASS checks=28')==1
+    assert lines.count('TWINPANE_TOOL_SEARCH_PASS checks=12')==1
+    assert lines.count('TWINPANE_CATALOGUE_PASS released=23 denied=14 realActions=false')==1
+    shortcut_checks = [re.fullmatch(r'TWINPANE_SYSTEM_SHORTCUT_SOURCE_CHECKS checks=(\d+) systemValuesWritten=false', line)
+                       for line in lines if line.startswith('TWINPANE_SYSTEM_SHORTCUT_SOURCE_CHECKS ')]
+    assert len(shortcut_checks) == 1 and shortcut_checks[0] and int(shortcut_checks[0].group(1)) > 0, shortcut_checks
+    assert lines.count('TWINPANE_KEYBOARD_POSITION_PASS choices=1 toggles=3 retired=4 routeVerified=false') == 1
+    assert lines.count('TWINPANE_APP_OVERRIDE_TIDY_PASS checks=14 systemRequests=false') == 1
+    override_checks = [re.fullmatch(r'TWINPANE_APP_OVERRIDES_PASS checks=(\d+) keyboardBackend=false systemActivation=false', line)
+                       for line in lines if line.startswith('TWINPANE_APP_OVERRIDES_PASS ')]
+    assert len(override_checks) == 1 and override_checks[0] and int(override_checks[0].group(1)) >= 14, override_checks
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
     assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardHandleUIKitChecks TPCardCornerChecks TPMiniPortChecks animation-lifecycle'.split()],phases
     assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==136 and r['cardGestureChecks']==466,r
@@ -164,6 +198,9 @@ try:
     assert lines.count('TWINPANE_CARD_RELEASE_PASS combinations=16 realScene=false systemTouch=false')==1
     assert type(r['TPGesturePortChecks']) is int and r['TPGesturePortChecks']==81 and lines.count('TWINPANE_TPGesturePortChecks_PASS count=81')==1, 'TPGesturePortChecks'
     assert type(r['TPCardHandleUIKitChecks']) is int and r['TPCardHandleUIKitChecks']==2 and lines.count('TWINPANE_TPCardHandleUIKitChecks_PASS count=2')==1, 'TPCardHandleUIKitChecks'
+    for four in ('false', 'true'):
+        marker=f'TWINPANE_CARD_ROUNDED_CUTOUT_PASS corners=4 fourEdges={four} nativePreserved=true systemTouch=false'
+        assert lines.count(marker)==1,marker
     assert type(r['TPCardCornerChecks']) is int and r['TPCardCornerChecks']==18 and lines.count('TWINPANE_TPCardCornerChecks_PASS count=18')==1, 'TPCardCornerChecks'
     assert type(r['TPMiniPortChecks']) is int and r['TPMiniPortChecks']==61 and lines.count('TWINPANE_TPMiniPortChecks_PASS count=61')==1, 'TPMiniPortChecks'
     assert lines.count('TWINPANE_NATIVE_LAYOUT_REUSE_PASS unchangedWrites=0 resized=true actualUIKit=true realScene=false')==1
@@ -172,7 +209,8 @@ try:
     assert type(animation['checks']) is int and animation['checks']==8
     assert animation['closeRetiresSynchronously'] is True and animation['completionLeavesNoVisual'] is True
     assert animation['physicalFrameRateValidated'] is False and animation['realScene'] is False and animation['systemTouch'] is False
-    for marker in ('TWINPANE_PASSIVE_CANVAS_HANDOFF_PASS preview=true cancel=true inverted=true realScene=false systemTouch=false',
+    for marker in ('TWINPANE_TRIGGER_BASIS_OVERLAP_PASS directions=3 transforms=2 cardOverlap=true settingsBlocked=true systemTouch=false',
+                   'TWINPANE_PASSIVE_CANVAS_HANDOFF_PASS preview=true cancel=true inverted=true realScene=false systemTouch=false',
                    'TWINPANE_CANVAS_BASIS_PASS upright=true inverted=true editorBlocked=true scaledRejected=true opaqueRoot=true systemTouch=false',
                    'TWINPANE_OPEN_RECOVERY_PASS independent=true borrowed=true noTapTimeout=true realScene=false systemTouch=false',
                    'TWINPANE_LAYERS_FIRST_PASS passive=true delayedCancel=true noModal=true fixtureLayers=true realScene=false',
@@ -238,8 +276,10 @@ try:
     unchanged={n:h for n,h in m['stage_files'].items() if n not in ('ui/Tests/RingOwnedChecks.swift','ui/TPSettingsRoot.swift')}
     assert sha((S/'ui/TPSettingsRoot.swift').read_bytes())==sha(observed_text.encode())
     for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
-    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_104_sources_verified':m['stage_files'],
-        'other_102_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
+    ui_started=True
+    run_touch_suite()
+    result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_stage_sources_verified':m['stage_files'],
+        'other_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
         'assertions_changed':True,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
 except Exception as error:
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})
@@ -268,9 +308,14 @@ except Exception as error:
                 shutil.copyfile(documents/'cloud-result.json',O/'SIMULATOR_RECEIPT.json')
         result['failure_boundary']=boundary
         (O/'FAILURE_BOUNDARY.json').write_text(json.dumps(boundary,indent=2)+'\n')
+    # Do not lose independent touch evidence if a state assertion fails after
+    # launch. Preserve the failure and never retry either suite.
+    if not ui_started and any(c['label']=='launch' and c['exit']==0 for c in commands):
+        ui_started=True
+        run_touch_suite()
     raise
 finally:
     result['commands']=commands
-    result['files']={str(p.relative_to(O)):{'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())} for p in O.rglob('*') if p.is_file() and p.name!='RESULT.json'}
+    result['files']={str(p.relative_to(O)):{'bytes':p.stat().st_size,'sha256':sha(p.read_bytes())} for p in O.rglob('*') if p.is_file() and p != O/'RESULT.json'}
     (O/'RESULT.json').write_text(json.dumps(result,indent=2)+'\n')
     print(result['status'],flush=True)
