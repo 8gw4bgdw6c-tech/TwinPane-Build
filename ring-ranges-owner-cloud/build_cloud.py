@@ -1,4 +1,5 @@
 from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
 import base64,hashlib,json,os,shutil,subprocess,tarfile,tempfile,time
 D=Path(__file__).resolve().parent;O=D/'output';O.mkdir(exist_ok=True)
 sha=lambda b:hashlib.sha256(b).hexdigest()
@@ -61,7 +62,16 @@ for name in ('build-native.sh','run-state-tests.sh'):
     rewrite[name]={'original_sha256':original,'generated_sha256':sha(text.encode()),'compiler_path_replacements':counts,'test_execution_removed':name=='run-state-tests.sh'}
 (O/'BUILD_ADAPTATION.json').write_text(json.dumps(rewrite,indent=2)+'\n')
 steps=[native_control,contract,system_shortcuts,settings_ui]
-for label,argv in [('swift-version',[str(tool/'swiftc'),'--version']),('clang-version',[clang,'--version']),('core-build',['sh','build-native-cloud.sh']),('preferences-build',['sh','build-preferences.sh']),('state-tests-compile',['sh','run-state-tests-cloud.sh'])]:steps.append(run(label,argv,env=env))
+steps.append(run('swift-version',[str(tool/'swiftc'),'--version'],env=env))
+steps.append(run('clang-version',[clang,'--version'],env=env))
+# Both targets write layout, tmp and module-cache. Isolate before starting either.
+state_stage=shutil.copytree(stage,root/'state-work'/'stage')
+with ThreadPoolExecutor(max_workers=1) as pool:
+    state_job=pool.submit(run,'state-tests-compile',['sh','run-state-tests-cloud.sh'],cwd=state_stage,env=env)
+    steps.append(run('core-build',['sh','build-native-cloud.sh'],env=env))
+    steps.append(run('preferences-build',['sh','build-preferences.sh'],env=env))
+    steps.append(state_job.result())
+shutil.copytree(state_stage/'build/state-tests',stage/'build/state-tests')
 products=[]
 for p in sorted((stage/'build').rglob('*')):
     if p.is_file() and (p.suffix in ('.o','.dylib') or p.name in ('RingOwnedChecks','TwinPanePreferences','TwinPane-Swift.h')):

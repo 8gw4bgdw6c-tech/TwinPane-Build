@@ -18,7 +18,7 @@ base=['xcodebuild','-project',str(project),'-scheme','TPTriggerEditor','-configu
       '-only-testing:TPTriggerEditorUITests/TPOuterCardUITests/testHomeMinimizeRestoreThenClose',
       '-only-testing:TPTriggerEditorUITests/TPOuterCardUITests/testHandleFlickClosesRestoresAndRecallsHome',
       '-only-testing:TPTriggerEditorUITests/TPOuterCardUITests/testHomeFullscreenUsesExactSceneReply',
-      'CODE_SIGNING_ALLOWED=NO','test']
+      'COMPILER_INDEX_STORE_ENABLE=NO','CODE_SIGNING_ALLOWED=NO','test']
 if not a.execute:
     print(json.dumps({'status':'PLAN_ONLY_NO_XCODE_OR_SIMULATOR_CALLS','command':base,
                       'creates_simulator':not bool(a.destination_id),'required_sdk_runtime':'18.5'},indent=2));sys.exit(0)

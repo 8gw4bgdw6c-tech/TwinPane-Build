@@ -105,6 +105,41 @@ import SwiftUI
             let peer=TPActionSceneFixture(), target=TPActionSceneFixture()
             let sibling=try mount(peer), active=try mount(target)
             let oldRoot=active.viewIfLoaded
+            if four {
+                let store = try TPSettingsStore(preferences: prefs, applications: [], headerApplicationIDs: [])
+                stack.bindFloatingAdmissionPolicy(store)
+                defer { stack.unbindFloatingAdmissionPolicy() }
+                for owner in [sibling, active] {
+                    owner.observeDamping(from: store)
+                    owner.view.layoutIfNeeded()
+                }
+                for _ in 0..<20 {
+                    if sibling.canRecallFromHandle(settings: store) && active.canRecallFromHandle(settings: store) { break }
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                try check(sibling.canRecallFromHandle(settings: store) && active.canRecallFromHandle(settings: store),
+                          "two mounted Scene cards required")
+                stack.observeCurrentApplicationBundleIdentifier(id)
+                try check(!stack.withdrawForHandle(active, settings: store, whileCurrent: { true }), "foreground withdrawal")
+                stack.clearCurrentApplicationBundleIdentifier()
+                active.checkActivity(.launching(UUID()))
+                try check(!stack.withdrawForHandle(active, settings: store, whileCurrent: { true }) && !active.isRetired,
+                          "pending Scene withdrawal")
+                active.checkActivity(.running)
+                try check(stack.withdrawForHandle(active, settings: store, whileCurrent: { true }) &&
+                          active.floatingWithdrawn && !sibling.floatingWithdrawn, "target withdrawal")
+                try stack.toggleFromHandle(settings: store) { true }
+                try check(active.floatingWithdrawn && sibling.floatingWithdrawn, "peer withdrawal")
+                stack.observeCurrentApplicationBundleIdentifier(id)
+                try stack.toggleFromHandle(settings: store) { true }
+                try check(active.floatingWithdrawn && sibling.floatingWithdrawn, "foreground recall")
+                stack.clearCurrentApplicationBundleIdentifier()
+                try stack.toggleFromHandle(settings: store) { true }
+                try check(!active.floatingWithdrawn && !sibling.floatingWithdrawn && active.viewIfLoaded === oldRoot &&
+                          active.holdsScene(target) && sibling.holdsScene(peer) && stack.currentCardID == active.floatingID &&
+                          stack.floatingCards.isEmpty, "lost, replaced, reordered or promoted a first-open Scene")
+                print("TWINPANE_HANDLE_GROUP_PASS sameBundle=true count=2 systemTouch=false realScene=false")
+            }
             var refused=false
             do { _ = try active.checkHomeFullscreen() } catch { refused=true }
             try check(refused && target.fullscreenRequests == 1 && active.holdsScene(target) &&

@@ -98,6 +98,26 @@ import SwiftUI
         input.retire(); try down(left)
         try check(!input.trackingHandle && owner.isRetiredFromHost && launches == 2, "stale host")
 
+        let slots: [TPRingItem] = [
+            .window(TPRingWindowItem(id: UUID(), bundleID: "blank", title: nil, image: nil)),
+            .window(TPRingWindowItem(id: UUID(), bundleID: "visible", title: nil, image: UIImage())),
+            .systemShortcut(.record, UIImage()), .shortcut("fixture", UIImage(), orientation: 1)
+        ]
+        try check(!TPSystemRingInput.selectsItem(slots, pinned: true, index: 0), "blank window swallowed flick")
+        try check(TPSystemRingInput.selectsItem(slots, pinned: true, index: 1), "window lost priority")
+        try check(TPSystemRingInput.selectsItem(slots, pinned: true, index: 2), "record fell through to flick")
+        try check(TPSystemRingInput.selectsItem(slots, pinned: true, index: 3), "app fell through to flick")
+        try check(!TPSystemRingInput.selectsItem(slots, pinned: false, index: 2), "unpinned tool claimed release")
+        try check(!TPSystemRingInput.selectsItem(slots, pinned: true, index: 999), "sentinel claimed release")
+        // The A43 gesture was delivered, but its actual predicted travel did not qualify.
+        for dy in [-198.4043370664856, -200.0, 200.0] {
+            try check(TPGestureContract.homeSwipe(location: .zero, predictedEnd: CGPoint(x: 0, y: dy)) == nil,
+                      "non-flick took Home action")
+        }
+        try check(TPGestureContract.shouldCommitHomeClose(location: .zero, predictedEnd: CGPoint(x: 0, y: -201)) &&
+                  TPGestureContract.shouldCommitHomeFullscreen(location: .zero, predictedEnd: CGPoint(x: 0, y: 201)),
+                  "valid Home flick rejected")
+
         let values = try TPRuntimeLaunchConfiguration.make(preferences:prefs,orientation:1,
             screenBounds:bounds,canvasBounds:bounds)
         let config = try TPWindowConfiguration(values)
@@ -126,7 +146,8 @@ import SwiftUI
                 tap.record(origin:pos,time:now,translation:.zero,startFrame:model.frame,epoch:0,region:TPGestureEdge,longPress:false)
                 try check(model.observeHomeTap(tap) && model.freezeGesture(c) && model.finishDrag(c,by:.zero), "edge tap")
                 model.gestureCapture = nil
-                try check(model.consumeHomeTap(tap,origin:pos,time:now,translation:.zero,count:2,epoch:0,expectedRegion:TPGestureEdge),"tap owner")
+                try check(!model.consumeHomeTap(tap,origin:pos,time:now,translation:.zero,count:2,epoch:0,expectedRegion:TPGestureEdge),"double tap claimed default single")
+                try check(model.consumeHomeTap(tap,origin:pos,time:now,translation:.zero,count:1,epoch:0,expectedRegion:TPGestureEdge),"tap owner")
                 try model.toggleWideEdge(tap.capture!,tapX:pos.x)
                 let expected = scale > 1 ? [CGFloat(250),200,150][j] : target.midX
                 try check(model.frame.midX == expected && model.frame.midY == target.midY && model.frame.size == target.size,"current offset only")

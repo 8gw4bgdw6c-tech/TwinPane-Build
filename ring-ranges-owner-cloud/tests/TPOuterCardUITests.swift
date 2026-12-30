@@ -116,7 +116,7 @@ final class TPOuterCardUITests: XCTestCase {
         wait(app) { $0["mini"] == 0 && abs($0["w", default: 0] - Double(f.width)) < 1 &&
             abs($0["y", default: 0] - Double(f.minY)) < 1 }
         let normal = frame(app)
-        drag(app, CGPoint(x: normal.midX, y: normal.maxY + 14), CGVector(dx: 0, dy: -170), speed: .fast)
+        drag(app, CGPoint(x: normal.midX, y: normal.maxY + 14), CGVector(dx: 0, dy: -170), speed: XCUIGestureVelocity(rawValue: 1250))
         wait(app) { $0["retired"] == 1 }
         app.terminate()
     }
@@ -137,7 +137,7 @@ final class TPOuterCardUITests: XCTestCase {
         }
         wait(app) { abs($0["w", default: 0] - Double(original.width)) < 1 }
         let restored = frame(app)
-        drag(app, CGPoint(x: restored.midX, y: restored.maxY + 14), CGVector(dx: 0, dy: -170), speed: .fast)
+        drag(app, CGPoint(x: restored.midX, y: restored.maxY + 14), CGVector(dx: 0, dy: -170), speed: XCUIGestureVelocity(rawValue: 1250))
         wait(app) { $0["withdrawn"] == 1 && $0["inputOff"] == 1 && $0["retired"] == 0 }
         drag(app, edge, CGVector(dx: -84, dy: 0), hold: 0.02, speed: .fast)
         wait(app) { $0["withdrawn"] == 0 && $0["retired"] == 0 && $0["same"] == 1 && $0["inputOff"] == 0 &&
@@ -152,7 +152,7 @@ final class TPOuterCardUITests: XCTestCase {
         let start = CGPoint(x: f.midX, y: f.maxY + 14)
         let travel = min(115, app.frame.height - start.y - 14)
         XCTAssertGreaterThan(travel, 0)
-        drag(app, start, CGVector(dx: 0, dy: travel), speed: .fast)
+        drag(app, start, CGVector(dx: 0, dy: travel), speed: XCUIGestureVelocity(rawValue: 1250))
         wait(app) { $0["full"] == 1 && $0["retired"] == 1 }
         app.terminate()
     }
