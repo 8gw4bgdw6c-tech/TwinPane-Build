@@ -3,7 +3,7 @@
   "CloudMain.swift": "6a71a8e67796698b11435751af8248fbb4bfb7136377a3c340451dc2dbfa9322",
   "build_cloud.py": "c4a055b767c824379ac307187030eb6584d38867c37b932449605742915dbbed",
   "run_simulator.py": "3e48da825a1468a07864676cfb35e321fd5c63c68035c5a8669b9f64b2a50fe4",
-  "tests/TPAnimationUIKitChecks.swift": "9fac3b64cc495406709e358edb376d11121e6792177c0d2e32ec4d02d67e2939",
+  "tests/TPAnimationUIKitChecks.swift": "ec57d476830b98e53674204cfc1c2c89fd59cfb16416b0b30e1fb1843be6a4d9",
   "tests/TPApplicationShortcutChecks.swift": "a9e86126f73f483cadd6d00e9f51d89218813212b149d93e4d59b7180a47443d",
   "tests/TPCardCornerChecks.swift": "f8c22abf5f0b76df05ab82ba86c5c4be11583de96a3a2bdf5a0066bd605625fd",
   "tests/TPCardGestureChecks.swift": "60841ac7d1968c6d13c879758f7aec29b8578e7f2f780a400979fecfcdb11c1f",

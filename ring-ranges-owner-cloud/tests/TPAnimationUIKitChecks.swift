@@ -9,13 +9,33 @@ import QuartzCore
 
     @MainActor private final class Frames: NSObject {
         private var link: CADisplayLink?
+        private var drawWait: CheckedContinuation<Void, Error>?
+        private var drawTimestamps: [CFTimeInterval] = []
         private(set) var times: [CFTimeInterval] = []
         func start() {
             let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
             self.link = link
             link.add(to: .main, forMode: .common)
         }
-        @objc private func tick(_ link: CADisplayLink) { times.append(link.timestamp) }
+        func waitForTwoDrawTicks() async throws {
+            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+                drawWait = done
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                    guard let self, let pending = self.drawWait else { return }
+                    self.drawWait = nil
+                    pending.resume(throwing: Failure.assertion("animation fixture received fewer than two draw ticks before its render deadline"))
+                }
+            }
+        }
+        @objc private func tick(_ link: CADisplayLink) {
+            times.append(link.timestamp)
+            guard let pending = drawWait, drawTimestamps.last != link.timestamp else { return }
+            drawTimestamps.append(link.timestamp)
+            if drawTimestamps.count == 2 {
+                drawWait = nil
+                pending.resume()
+            }
+        }
         func stop() { link?.invalidate(); link = nil }
     }
 
@@ -85,6 +105,26 @@ import QuartzCore
             try await Task.sleep(nanoseconds: 25_000_000)
         }
         try check(native.window === window, "fixture did not mount production content")
+        // Window attachment is not proof of a first rendered frame. Prepare only
+        // this fixture before measuring the unchanged production close path.
+        let preparationFrames = Frames()
+        preparationFrames.start()
+        defer { preparationFrames.stop() }
+        window.layoutIfNeeded()
+        canvas.layoutIfNeeded()
+        card.view.layoutIfNeeded()
+        CATransaction.flush()
+        try await preparationFrames.waitForTwoDrawTicks()
+        guard let root = card.viewIfLoaded, card.parent === stack,
+              root.superview === canvas, root.window === window, native.window === window else {
+            throw Failure.assertion("animation fixture changed during render preparation")
+        }
+        guard root.resizableSnapshotView(from: values.initialFrame,
+            afterScreenUpdates: false, withCapInsets: .zero) != nil else {
+            throw Failure.assertion("animation fixture has no rendered snapshot after two draw ticks")
+        }
+        preparationFrames.stop()
+        print("TWINPANE_ANIMATION_RENDER_READY drawCallbacks=\(preparationFrames.times.count) singleSnapshotPreflight=true afterScreenUpdates=false")
         let frames = Frames()
         frames.start()
         defer { frames.stop() }
@@ -100,7 +140,7 @@ import QuartzCore
                   "same close was allowed to retire twice")
         let flights = canvas.subviews.filter { $0.accessibilityIdentifier == "TwinPane.closeFlight" }
         try check(flights.count == 1 && flights.allSatisfy { !$0.isUserInteractionEnabled && $0.accessibilityElementsHidden },
-                  "closing visual can intercept interaction or accessibility")
+                  "closing visual contract failed: count=\(flights.count) interactive=\(flights.map { $0.isUserInteractionEnabled }) accessibilityHidden=\(flights.map { $0.accessibilityElementsHidden })")
         let point = CGPoint(x: values.initialFrame.midX, y: values.initialFrame.midY)
         try check(canvas.hitTest(point, with: nil) == nil, "close left an invisible input owner")
         try await Task.sleep(nanoseconds: 650_000_000)
