@@ -108,7 +108,6 @@ enum TPSettingsVisualChecks {
             let content = VStack { detail; Spacer() }.padding(18)
                 .background(TPSettingsPaint.background)
                 .environment(\.tpSettingsTheme, TPSettingsTheme.palettes[0])
-                .environment(\.accessibilityReduceMotion, true)
             let host = UIHostingController(rootView: content)
             window.rootViewController = host
             try await Task.sleep(nanoseconds: 200_000_000)
@@ -128,7 +127,6 @@ enum TPSettingsVisualChecks {
         let large = TPSettingsOptionRow(option: TPSettingsCatalog.option(.keyboardAvoidance,
             control: .information, connection: .unconnected("fixture unavailable")), scale: 1, onAction: { _ in })
             .environment(\.dynamicTypeSize, .accessibility3)
-            .environment(\.accessibilityReduceMotion, true)
             .padding(18).background(TPSettingsPaint.background)
         window.rootViewController = UIHostingController(rootView: large)
         try await Task.sleep(nanoseconds: 200_000_000)

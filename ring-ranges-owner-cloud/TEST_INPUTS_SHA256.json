@@ -13,7 +13,7 @@
   "tests/TPMiniPortChecks.swift": "16861e7c8a68147c06aae30a7e390d2eb17d964c769cfc15ed22150849fa5f61",
   "tests/TPRenderedDirectoryCheck.swift": "8daa4e87488142f0719f4c6d6f9d5e7cf98bb3e3108d51658bfc9e185a7bdc2b",
   "tests/TPRingShortcutChecks.swift": "21aefd6dbc4250c266efab0226c6669a96bfb68b5d0a0dba4f6daf8e62ecd0a0",
-  "tests/TPSettingsVisualChecks.swift": "d63b786697b7c80e5716e1e72175265ed6029aa81bde96839d0761a31c142163",
+  "tests/TPSettingsVisualChecks.swift": "372f49822c13930832aef1a319a3f6316a202aa6aca26262fea82f522574655e",
   "tests/check_settings_ui.py": "e11e1e5e2588903b90a522b17f8cc0937949d70c7b39080b3d35bfc4f458bb2d",
   "tests/check_shortcut_contracts.py": "2aa240f5165b24796f7275e0d96482db45feaff74dba8d9ed1b9ae869fb31215",
   "tests/native_cases.cpp": "39a0ce440f8fef157145d4984f4de392594f8a72cdc9a4b42429b38643483b7a",
