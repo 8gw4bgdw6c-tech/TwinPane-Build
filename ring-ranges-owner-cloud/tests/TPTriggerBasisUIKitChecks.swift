@@ -5,6 +5,19 @@ import SwiftUI
 // No physical UITouch / SpringBoard admission is asserted by this check.
 @MainActor
 enum TPTriggerBasisUIKitChecks {
+    // Model an unrelated gesture-window tree. No system event is synthesized.
+    private final class WindowSample: UITouch {
+        var source: UIWindow?
+        var sample = CGPoint.zero
+        var requested: UIView?
+        override var window: UIWindow? { source }
+        override var view: UIView? { source }
+        override func location(in view: UIView?) -> CGPoint {
+            requested = view
+            return sample
+        }
+    }
+
     static func run(in carrier: UIWindow, canvas: TPWindowStackView,
                     edge: TPRingEdgeHandleView, settings: TPSettingsStore) throws {
         guard let root = edge.superview as? TPRuntimeRingRootView,
@@ -21,6 +34,15 @@ enum TPTriggerBasisUIKitChecks {
             ring.presentation.orientationRawValue = direction
             _ = canvas.synchronizeDisplayBasis?()
         }
+        guard let scene = carrier.windowScene else {
+            throw RingOwnedChecks.Failure.assertion("No carrier scene")
+        }
+        let foreign = UIWindow(windowScene: scene)
+        foreign.frame = carrier.frame
+        foreign.bounds.origin.y = 93
+        let contact = WindowSample()
+        contact.source = foreign
+        let probe = UIPanGestureRecognizer(target: nil, action: nil)
         for d in [1, 3, 4] {
             ring.presentation.orientationRawValue = d
             for angle in [CGFloat.zero, CGFloat.pi] {
@@ -39,6 +61,18 @@ enum TPTriggerBasisUIKitChecks {
                 guard TPRuntimeWindowHost.ownsEdgeHandles(edge, startingAt: local),
                       carrier.hitTest(windowPoint, with: nil) === edge else {
                     throw RingOwnedChecks.Failure.assertion("Overlapping card blocked strip d=\(d) angle=\(angle)")
+                }
+                let outside = d == 1 ? CGPoint(x: start.x, y: canvas.bounds.height * 0.22)
+                                     : CGPoint(x: canvas.bounds.midX, y: canvas.bounds.midY)
+                for (physical, expected) in [(start, true), (outside, false)] {
+                    contact.sample = foreign.convert(physical, from: scene.screen.fixedCoordinateSpace)
+                    contact.requested = nil
+                    let accepted = TPRuntimeWindowHost.observeRingGesture(0, recognizer: probe,
+                        touch: contact, participantActive: true, manager: nil)
+                    edge.input.interrupt()
+                    guard contact.requested === foreign, accepted == expected else {
+                        throw RingOwnedChecks.Failure.assertion("Foreign touch sampled in wrong basis")
+                    }
                 }
                 settings.isModifyingRing = true
                 let blocked = !edge.point(inside: local, with: nil)

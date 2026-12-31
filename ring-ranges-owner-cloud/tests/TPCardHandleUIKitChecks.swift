@@ -99,6 +99,20 @@ import SwiftUI
         func check(_ ok: Bool, _ note: String) throws {
             if !ok { throw Failure.assertion(note) }
         }
+        let cold = TPCardContent([])
+        let scratch = TPNativeCanvasView(referenceSize: screen.size, cornerRadius: 12)
+        let entrance = TPCardViewController.entrySurface(frame: scratch.bounds, radius: 12, icon: nil)
+        cold.entry = entrance
+        cold.mount(in: scratch, revision: cold.revision)
+        try check(entrance.superview === scratch && !entrance.isUserInteractionEnabled &&
+                  !cold.owns(entrance) && !cold.isMounted(in: scratch), "Entry counted as app content")
+        let live = UIView()
+        cold.replace(with: [live])
+        try check(entrance.superview == nil && cold.entry == nil && live.superview === scratch &&
+                  cold.isMounted(in: scratch), "Content did not replace entrance")
+        cold.replace(with: [])
+        try check(scratch.subviews.isEmpty, "A later empty snapshot replayed first launch")
+        cold.retire()
         for four in [false, true] {
             let prefs = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 17,
                 customDampingEnabled: false, damping: 1.1, fourEdges: four)
@@ -130,11 +144,20 @@ import SwiftUI
             }
             let f = values.initialFrame
             func hit(_ p: CGPoint) -> UIView? { canvas.hitTest(p, with: nil) }
+            func windowHit(_ p: CGPoint) -> UIView? {
+                window.hitTest(window.convert(p, from: canvas), with: nil)
+            }
+            // A hit on the hosting root alone passed the old check. Require
+            // the same concrete leaf from both the window and the stack.
+            var surface: TPCardEdgeSurface.Surface?
             func edge(_ p: CGPoint) throws {
-                guard let v = hit(p), (v === host.view || v.isDescendant(of: host.view)),
-                      v !== wrapper, !v.isDescendant(of: wrapper) else {
-                    throw Failure.assertion("edge missed SwiftUI subtree at \(p); actual \(String(describing: hit(p)))")
+                guard let v = hit(p) as? TPCardEdgeSurface.Surface,
+                      v.isDescendant(of: host.view), !v.isDescendant(of: wrapper),
+                      v.window === window, windowHit(p) === v,
+                      surface == nil || surface === v else {
+                    throw Failure.assertion("edge missed its UIKit leaf at \(p); actual \(String(describing: hit(p)))")
                 }
+                surface = v
             }
             try check(hit(CGPoint(x:f.midX, y:f.midY)) === button, "native center stolen")
             try check(hit(CGPoint(x:f.minX+1, y:f.midY)) === button, "native side stolen")
@@ -166,6 +189,17 @@ import SwiftUI
             if four { try edge(side) } else { try check(hit(side) == nil, "side indent blocked") }
             try check(hit(CGPoint(x:f.midX, y:f.minY-band-1)) == nil, "outside blocked")
             try check(hit(CGPoint(x:f.minX-band+1, y:f.minY-band+1)) == nil, "rounded cutout blocked")
+            guard let leaf = surface else { throw Failure.assertion("missing edge surface") }
+            for p in [CGPoint(x:f.midX, y:f.midY), CGPoint(x:f.minX+1, y:f.midY),
+                      CGPoint(x:f.maxX-1, y:f.midY), CGPoint(x:f.midX, y:f.minY+1)] {
+                try check(!leaf.point(inside:leaf.convert(p, from:canvas), with:nil) &&
+                          windowHit(p) === button, "content hole swallowed a native touch")
+            }
+            try check(leaf.point(inside:leaf.convert(side, from:canvas), with:nil) == four,
+                      "UIKit bypassed the side indent")
+            let outside = CGPoint(x:f.minX-band+1, y:f.minY-band+1)
+            try check(!leaf.point(inside:leaf.convert(outside, from:canvas), with:nil),
+                      "UIKit used a rectangular outer hit")
             card.withdrawFloating()
             try check(hit(CGPoint(x:f.midX, y:f.minY-gap)) == nil, "withdrawn card intercepted edge")
             try stack.removeCard(card)

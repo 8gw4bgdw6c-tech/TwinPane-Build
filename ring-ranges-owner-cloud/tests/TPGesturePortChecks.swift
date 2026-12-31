@@ -37,8 +37,9 @@ import SwiftUI
             reads += 1
             return [["bundleIdentifier":"fixture", "displayName":"Fixture", "isSystem":false,
                      "image":UIImage(), "launchOrientation":3]]
-        }, launchShortcut: { _, id, direction, valid in
-            try check(valid() && id == "fixture" && direction == 3, "wrong target")
+        }, launchShortcut: { _, id, direction, origin, valid in
+            try check(valid() && id == "fixture" && direction == 3 &&
+                      origin == CGPoint(x: pan.point.x / 400, y: pan.point.y / 800), "wrong target")
             launches += 1
         })
         let left = CGPoint(x: 15, y: 730), right = CGPoint(x: 385, y: 680)

@@ -224,7 +224,14 @@ assert 'let deadline = start + .seconds(10)' in WINDOW_HOST and 'DispatchTime.no
 wait = WINDOW_HOST.split('func observeFirstLaunch(', 1)[1].split('public enum ActionRequestError', 1)[0]
 assert wait.index('launchAlert = button') < wait.index('asyncAfter(deadline: deadline)') < wait.index('start + .milliseconds(450)') < wait.index('try self.revealLaunchCancel(')
 assert 'window.addSubview(button)' not in wait and 'self.launchTicket === ticket' in wait and 'ticket.failIfStillWaiting(error)' in wait
-assert 'button.setImage(image, for: .normal)' in WINDOW_HOST and 'button.setTitle(' not in WINDOW_HOST
+assert 'button.setTitle("取消", for: .normal)' in WINDOW_HOST and '"xmark"' not in WINDOW_HOST
+assert 'TPCardEdgeSurface(handle:handle,contentPath:contentPath)' in CARD_RENDERER
+assert 'source.convert(touch.location(in: source), to: scene.screen.fixedCoordinateSpace)' in WINDOW_HOST
+assert 'try launchShortcut(self, bundle, orientation, origin, stillSelected)' in INPUT
+assert wait.index('launchAlert = button') < wait.index('canvas.addSubview(entrance)') < wait.index('asyncAfter(deadline: deadline)')
+assert 'surface.isUserInteractionEnabled = false' in CARD_CONTROLLER and 'surface.accessibilityElementsHidden = true' in CARD_CONTROLLER
+assert 'entrance?.removeFromSuperview()' in WINDOW_HOST and 'let animateCard = waitingCompletion == nil' in first_launch
+assert 'if animateCard, let origin { mounted.animateFirstEntry(from: origin) }' in first_launch
 assert 'canvas.addSubview(button)' in WINDOW_HOST and 'canvas.feedbackControl = button' in WINDOW_HOST
 assert 'canvas.convert(button.center, to: window)' in WINDOW_HOST
 panel = WINDOW_HOST.split('func showLaunchLayers(', 1)[1].split('private func revealLaunchCancel(', 1)[0]

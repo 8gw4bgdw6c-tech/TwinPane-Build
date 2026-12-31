@@ -546,7 +546,7 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
         clause(canvas.window === window, "canvasWindow") && clause(ringRoot.superview === canvas, "ringParent") &&
             clause(handle.superview === ringRoot, "handleParent") && clause(ringRoot.edgeHandles === handle, "handleIdentity") &&
             clause(canvas.subviews.allSatisfy({ $0.accessibilityIdentifier != "TwinPane.cancelWait" &&
-                $0.accessibilityIdentifier != "TwinPane.launchLayers" }), "feedbackResidue") &&
+                $0.accessibilityIdentifier != "TwinPane.launchLayers" && $0.accessibilityIdentifier != "TwinPane.entry" }), "feedbackResidue") &&
             clause(waiting() == nil, "pending") && clause(window.hitTest(point, with: nil) === handle, "edgeHit") &&
             clause(window.hitTest(outside, with: nil) === previous, "outsideHit") &&
             clause(window.hitTest(middle, with: nil) === center, "centerHit") &&
@@ -574,8 +574,8 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
               clause(waiting() === ticket, "waiting"),
               clause(current.frame.height == current.frame.width, "square"),
               clause(current.frame.width <= 52, "width"),
-              clause(current.currentTitle == nil, "title"),
-              clause(current.currentImage != nil, "image"),
+              clause(current.currentTitle == "取消", "title"),
+              clause(current.currentImage == nil, "noCrossImage"),
               clause(current.accessibilityLabel == "取消打开浮窗", "label"),
               clause(current.layer.cornerRadius == current.frame.width / 2, "radius"),
               clause(current.isEnabled, "enabled"),
@@ -630,11 +630,17 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     var updates = 0
     var candidates = [UIView]()
     let preview = try TPRuntimeFirstLaunch.beginFeedbackFixture(id, settings: settings, layout: layout,
-        current: { currentConfiguration }, layers: { target in
+        origin: CGPoint(x: 0.2, y: 0.75), current: { currentConfiguration }, layers: { target in
             guard target === scene else { throw RingOwnedChecks.Failure.assertion("Foreign Scene sampled") }
             updates += 1
             return candidates
         })
+    guard let entrance = canvas.subviews.first(where: { $0.accessibilityIdentifier == "TwinPane.entry" }),
+          !entrance.isHidden, !entrance.isUserInteractionEnabled, entrance.accessibilityElementsHidden,
+          entrance.bounds.size == layout.initialFrame.size, waiting() === preview,
+          preview.card == nil, layers() == nil, window.hitTest(middle, with: nil) === center else {
+        throw RingOwnedChecks.Failure.assertion("First release has no passive entry or stole center")
+    }
     try preview.observeReturnedScene(foreign, bundleIdentifier: id + ".wrong")
     try preview.observeReturnedScene(scene, bundleIdentifier: id)
     preview.fixtureLayerUpdate(foreign)
@@ -669,7 +675,7 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     ]
     let mountJSON = try JSONSerialization.data(withJSONObject: mountEvidence, options: [.sortedKeys])
     print("TWINPANE_PREVIEW_MOUNT " + String(decoding: mountJSON, as: UTF8.self))
-    guard let panel = previewPanel else {
+    guard let panel = previewPanel, entrance.isHidden else {
         throw RingOwnedChecks.Failure.assertion("Inactive ordered preview absent; see TWINPANE_PREVIEW_MOUNT")
     }
     let previewChecks: [String: Bool] = [
@@ -746,7 +752,7 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     candidates = []
     preview.fixtureLayerUpdate(scene)
     await afterMain()
-    guard layers() == nil, panel.superview == nil, waiting() === preview else {
+    guard layers() == nil, panel.superview == nil, !entrance.isHidden, waiting() === preview else {
         throw RingOwnedChecks.Failure.assertion("Cleared contexts left stale content")
     }
     candidates = [UIView()]

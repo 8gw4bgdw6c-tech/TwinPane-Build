@@ -49,7 +49,7 @@ enum TPRingShortcutChecks {
         let input = TPSystemRingInput(owner: selection, stack: stack, catalog: {
             reads += 1
             return records
-        }, launchShortcut: { _, id, orientation, valid in
+        }, launchShortcut: { _, id, orientation, _, valid in
             invalidate?()
             guard valid() else { return }
             if deny { throw Failure.denied }
@@ -175,7 +175,7 @@ enum TPRingShortcutChecks {
         let bad = TPSystemRingInput(owner: selection, stack: stack, catalog: {
             failures += 1
             return records + [records[0]]
-        }, launchShortcut: { _, _, _, _ in throw Failure.assertion("Bad catalog launched") })
+        }, launchShortcut: { _, _, _, _, _ in throw Failure.assertion("Bad catalog launched") })
         pan.sample = CGPoint(x: 15, y: 730)
         for _ in 0..<2 {
             for event in [TPSystemRingInput.Event.hit, .admit, .down, .cancel] {
