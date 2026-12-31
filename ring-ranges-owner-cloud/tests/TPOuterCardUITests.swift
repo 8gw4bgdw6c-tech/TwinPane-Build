@@ -44,16 +44,12 @@ final class TPOuterCardUITests: XCTestCase {
         let start = CGPoint(x: frame.midX, y: frame.maxY + 14)
         XCTAssertEqual(state(app)["homeEnd"], 0, "A previous drag release was already recorded")
         let speed = XCUIGestureVelocity(rawValue: 2500)
-        if swipeFromHandle {
-            // Same exact bottom edge and velocity request, one real swipe, no press-drag tail.
-            XCTAssertFalse(down)
-            XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(start))
-            coordinate(app, start).swipeUp(velocity: speed)
-        } else {
-            let dy: CGFloat = down ? 340 : -340
-            XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(CGPoint(x: start.x, y: start.y + dy)))
-            drag(app, start, CGVector(dx: 0, dy: dy), speed: speed)
-        }
+        let dy: CGFloat = down ? 340 : -340
+        XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(start))
+        XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(CGPoint(x: start.x, y: start.y + dy)))
+        if swipeFromHandle { XCTAssertFalse(down) }
+        // Xcode 16.4 excludes the coordinate velocity swipe on iOS.
+        drag(app, start, CGVector(dx: 0, dy: dy), hold: swipeFromHandle ? 0 : 0.05, speed: speed)
         wait(app) { $0["homeEnd"] == 1 }
         let end = state(app)
         guard end["accepted"] == 1, end["sameEnd"] == 1, end["isHome"] == 1,

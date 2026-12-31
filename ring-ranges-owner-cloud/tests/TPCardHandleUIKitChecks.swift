@@ -7,7 +7,7 @@ import SwiftUI
     enum Failure: Error { case assertion(String) }
     #if TP_RING_STATE_CHECKS && TP_NATIVE_FIRST_MOUNT_TEST
     private static func firstMount(_ config: NSDictionary, in stack: TPWindowStackController,
-                                   window: UIWindow) throws {
+                                   window: UIWindow) async throws {
         let app = TPSettingsApplication(image: nil, title: "test", bundleID: "demo.first",
             isSystem: false, isCustom: false, isEnabled: false, connection: .connected)
         let cases = [("external", 0), ("inactive", 0), ("present", 1), ("unclear", 2),
@@ -28,7 +28,7 @@ import SwiftUI
             let token = NSObject(), manager = NSObject(), owner = NSObject(), presenter = NSObject()
             var reads = 0, honest = true
             do {
-                let receipt = try card.checkFirstAppMount(scene, stack: stack, window: window,
+                let receipt = try await card.checkFirstAppMount(scene, stack: stack, window: window,
                     native: key != "external", standby: standby) { session in
                     reads += 1
                     let state = session.snapshot
@@ -67,7 +67,7 @@ import SwiftUI
                     throw Failure.assertion("false receipt or card-session binding: " + key)
                 }
                 do {
-                    try receipt.checkFirstMount(of: scene, in: window) { throw Failure.assertion("replayed") }
+                    try await receipt.checkFirstMount(of: scene, in: window) { throw Failure.assertion("replayed") }
                     throw Failure.assertion("duplicate accepted")
                 } catch TPConfigurationError.invalid(let reason) where reason == "native App first mount already consumed" { }
                 receipt.invalidate("fixture")
@@ -78,6 +78,7 @@ import SwiftUI
                     throw Failure.assertion("retired card kept keyboard session")
                 }
             } catch TPConfigurationError.invalid(let why) where why == "native App first mount rejected" && key != "exact" { }
+            print("TWINPANE_FIRST_CASE \(key) reads=\(reads)/\(expectedReads) honest=\(honest) closed=\(host.isClosed) retired=\(card.isRetired) detached=\(card.parent == nil) empty=\(!stack.hasCardChildren) released=\(host.view.superview == nil)")
             guard reads == expectedReads, honest, host.isClosed, card.isRetired,
                   card.parent == nil, !stack.hasCardChildren, host.view.superview == nil else {
                 throw Failure.assertion("first mount: " + key)
@@ -105,7 +106,7 @@ import SwiftUI
                 screenBounds: screen, canvasBounds: canvas.bounds)
             let values = try TPWindowConfiguration(config)
             #if TP_RING_STATE_CHECKS && TP_NATIVE_FIRST_MOUNT_TEST
-            if !four { try firstMount(config, in: stack, window: window) }
+            if !four { try await firstMount(config, in: stack, window: window) }
             #endif
             try check(abs(values.gestureWidth - band) < 0.001, "wrong launch width")
             let button = UIButton(type: .system)
