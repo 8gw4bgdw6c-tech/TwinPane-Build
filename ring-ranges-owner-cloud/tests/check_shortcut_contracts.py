@@ -225,7 +225,9 @@ wait = WINDOW_HOST.split('func observeFirstLaunch(', 1)[1].split('public enum Ac
 assert wait.index('launchAlert = button') < wait.index('asyncAfter(deadline: deadline)') < wait.index('start + .milliseconds(450)') < wait.index('try self.revealLaunchCancel(')
 assert 'window.addSubview(button)' not in wait and 'self.launchTicket === ticket' in wait and 'ticket.failIfStillWaiting(error)' in wait
 assert 'button.setTitle("取消", for: .normal)' in WINDOW_HOST and '"xmark"' not in WINDOW_HOST
-assert 'TPCardEdgeSurface(handle:handle,contentPath:contentPath)' in CARD_RENDERER
+assert 'TPCardEdgeSurface(handle:handle,region:region,owner:content)' in CARD_RENDERER
+assert 'region.apply(to: view)' in CARD_RENDERER and '!contentPath.contains(point)' in CARD_RENDERER
+assert 'band.contains(point, using: .evenOdd)' in CARD_RENDERER
 assert 'source.convert(touch.location(in: source), to: scene.screen.fixedCoordinateSpace)' in WINDOW_HOST
 assert 'try launchShortcut(self, bundle, orientation, origin, stillSelected)' in INPUT
 assert wait.index('launchAlert = button') < wait.index('canvas.addSubview(entrance)') < wait.index('asyncAfter(deadline: deadline)')
@@ -343,6 +345,7 @@ expected_changed |= {
     "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPSettingsModelMain.swift", "ui/Tests/TPCardContentChecks.swift"}
 expected_changed.add('source/TwinPaneRingDragGesture.swift')
 expected_changed.add('ui/Tests/TPHomeTapChecks.swift')  # One tap by default; explicit legacy two-tap fixture.
+expected_changed |= {"source/TPCardHitRegion.swift", "source/TPCardRootView.swift"}
 assert set(changed) == expected_changed, ("unexpected production change", sorted(set(changed)-expected_changed), sorted(expected_changed-set(changed)))
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())

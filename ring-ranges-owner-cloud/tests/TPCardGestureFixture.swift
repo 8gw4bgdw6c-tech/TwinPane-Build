@@ -182,6 +182,9 @@ final class TPCardGestureFixture: UIViewController {
             card.isWindowMiniaturized ? 1 : 0, card.isRetired ? 1 : 0, clicks,
             Double(scroller?.contentOffset.y ?? 0), sceneFixture?.fullscreenRequests ?? 0,
             settings?.preferences.fourEdges == true ? 1 : 0) + ";" + card.checkedRelease
+        if let root = card.viewIfLoaded as? TPCardRootView {
+            telemetry.text?.append(";" + root.hitProbe)
+        }
         if let handle, let live = card.parent as? TPWindowStackController, let root = card.viewIfLoaded,
            let right = handle.input.handleRects.first(where: { $0.midX > handle.bounds.midX }) {
             let same = root.window === handle.window && root.superview === live.view &&

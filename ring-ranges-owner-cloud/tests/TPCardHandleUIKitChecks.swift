@@ -224,6 +224,22 @@ import SwiftUI
             try check(hit(CGPoint(x:f.midX, y:f.minY-band-1)) == nil, "outside blocked")
             try check(hit(CGPoint(x:f.minX-band+1, y:f.minY-band+1)) == nil, "rounded cutout blocked")
             guard let leaf = surface else { throw Failure.assertion("missing edge surface") }
+            try check(root.hitRegion === leaf, "stale edge registration")
+            for x in [f.minX - 5, f.maxX + 5] {
+                for y in [f.minY - 5, f.maxY + 5] { try edge(CGPoint(x: x, y: y)) }
+            }
+            let overlay = UIButton(frame: CGRect(x: 0, y: 0, width: 12, height: 12))
+            overlay.center = root.convert(cutouts[0], from: canvas)
+            root.addSubview(overlay)
+            let keptOverlay = hit(cutouts[0]) === overlay && windowHit(cutouts[0]) === overlay
+            overlay.removeFromSuperview()
+            try check(keptOverlay, "cutout stole a foreground control")
+            leaf.isUserInteractionEnabled = false
+            let disabled = hit(cutouts[0]) !== leaf && windowHit(cutouts[0]) !== leaf
+            leaf.isUserInteractionEnabled = true
+            try check(disabled, "disabled edge received a cutout")
+            try edge(cutouts[0])
+            print("TWINPANE_EDGE_OWNER_PASS four=\(four) outside=4 overlay=true disabled=true")
             for p in [CGPoint(x:f.midX, y:f.midY), CGPoint(x:f.minX+1, y:f.midY),
                       CGPoint(x:f.maxX-1, y:f.midY), CGPoint(x:f.midX, y:f.minY+1)] {
                 try check(!leaf.point(inside:leaf.convert(p, from:canvas), with:nil) &&
