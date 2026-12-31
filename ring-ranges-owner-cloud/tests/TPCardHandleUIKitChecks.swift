@@ -144,6 +144,38 @@ import SwiftUI
             }
             let f = values.initialFrame
             func hit(_ p: CGPoint) -> UIView? { canvas.hitTest(p, with: nil) }
+            func trace(_ p: CGPoint, actual: UIView?) {
+                func label(_ v: UIView?) -> String {
+                    guard let v else { return "nil" }
+                    return "\(String(reflecting: type(of: v))):\(ObjectIdentifier(v))"
+                }
+                let local = wrapper.convert(p, from: canvas)
+                let registered = region.convert(p, from: canvas)
+                let direct = wrapper.hitTest(local, with: nil)
+                var ancestry = [String]()
+                var cursor = actual
+                while let view = cursor, ancestry.count < 10 {
+                    ancestry.append(label(view))
+                    cursor = view.superview
+                }
+                print("TWINPANE_HIT_FAILURE four=\(four) point=\(p) wanted=\(label(button)) actual=\(label(actual)) ancestors=\(ancestry)")
+                print("TWINPANE_HIT_FRAME window=\(label(windowHit(p))) root=\(root.point(inside: root.convert(p, from: canvas), with: nil)) region=\(region.contains(registered)) native=\(label(direct)) expectedFrame=\(f) buttonFrame=\(button.convert(button.bounds, to: canvas)) local=\(local) registered=\(registered)")
+                func inspect(_ view: UIView) {
+                    if let leaf = view as? TPCardEdgeSurface.Surface {
+                        let point = leaf.convert(p, from: canvas)
+                        print("TWINPANE_HIT_EDGE target=\(label(leaf)) local=\(point) bounds=\(leaf.bounds) inside=\(leaf.point(inside: point, with: nil)) enabled=\(leaf.isUserInteractionEnabled)")
+                    }
+                    for child in view.subviews { inspect(child) }
+                }
+                inspect(host.view)
+            }
+            func expectButton(_ p: CGPoint, _ message: String) throws {
+                let actual = hit(p)
+                guard actual === button else {
+                    trace(p, actual: actual)
+                    throw Failure.assertion(message)
+                }
+            }
             func windowHit(_ p: CGPoint) -> UIView? {
                 window.hitTest(window.convert(p, from: canvas), with: nil)
             }
@@ -151,16 +183,18 @@ import SwiftUI
             // the same concrete leaf from both the window and the stack.
             var surface: TPCardEdgeSurface.Surface?
             func edge(_ p: CGPoint) throws {
-                guard let v = hit(p) as? TPCardEdgeSurface.Surface,
+                let actual = hit(p)
+                guard let v = actual as? TPCardEdgeSurface.Surface,
                       v.isDescendant(of: host.view), !v.isDescendant(of: wrapper),
                       v.window === window, windowHit(p) === v,
                       surface == nil || surface === v else {
-                    throw Failure.assertion("edge missed its UIKit leaf at \(p); actual \(String(describing: hit(p)))")
+                    trace(p, actual: actual)
+                    throw Failure.assertion("edge missed its UIKit leaf at \(p); actual \(String(describing: actual))")
                 }
                 surface = v
             }
-            try check(hit(CGPoint(x:f.midX, y:f.midY)) === button, "native center stolen")
-            try check(hit(CGPoint(x:f.minX+1, y:f.midY)) === button, "native side stolen")
+            try expectButton(CGPoint(x:f.midX, y:f.midY), "native center stolen")
+            try expectButton(CGPoint(x:f.minX+1, y:f.midY), "native side stolen")
             let gap = band > 16 ? (16 + band) / 2 : band / 2
             try edge(CGPoint(x:f.midX, y:f.minY-gap))
             try edge(CGPoint(x:f.midX-f.width/4, y:f.maxY+gap))

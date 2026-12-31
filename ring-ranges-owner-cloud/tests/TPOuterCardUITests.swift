@@ -67,6 +67,12 @@ final class TPOuterCardUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 5)); button.tap()
         wait(app) { $0["click"] == 1 }
         let initial = frame(app)
+        let sides = app.buttons["tp.card.fixture.toggle-sides"]
+        sides.tap(); wait(app) { $0["four"] == 0 }
+        // No accessibility retargeting of this tap. Native button spans the center.
+        coordinate(app, CGPoint(x: initial.midX, y: initial.midY)).tap()
+        wait(app) { $0["click"] == 2 && $0["four"] == 0 }
+        sides.tap(); wait(app) { $0["four"] == 1 }
         // Top edge outside rounded native content, deliberately not center/Home.
         for _ in 0..<2 {
             let before = frame(app)
