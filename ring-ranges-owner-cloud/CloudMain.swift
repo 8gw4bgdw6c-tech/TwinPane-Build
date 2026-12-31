@@ -52,13 +52,16 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                       scene.activationState == .foregroundActive else {
                     throw RingOwnedChecks.Failure.assertion("Missing active simulator UIWindowScene")
                 }
+                let keyboardLifecycleChecks = try TPKeyboardLifecycleChecks.run()
+                let keyboardRouteChecks = try TPKeyboardLifecycleChecks.runRoute()
+                print("TWINPANE_PHASE TPCardHandleUIKitChecks")
+                let countTPCardHandleUIKitChecks = try await checkCardHandles(in: window)
+                print("TWINPANE_TPCardHandleUIKitChecks_PASS count=\(countTPCardHandleUIKitChecks)")
                 print("TWINPANE_PHASE active-scene-bootstrap")
                 let mountedHandles = try await checkActiveSceneBootstrap(in: scene)
                 print("TWINPANE_ACTIVE_SCENE_UIKIT_PASS actualHost=true actualRing=true privateDirectory=false")
                 print("TWINPANE_PHASE state")
                 let count = try RingOwnedChecks.run()
-                let keyboardLifecycleChecks = try TPKeyboardLifecycleChecks.run()
-                let keyboardRouteChecks = try TPKeyboardLifecycleChecks.runRoute()
                 print("TWINPANE_PHASE completion")
                 let completionChecks = try await checkInitialCompletionRouting()
                 print("TWINPANE_PHASE entry")
@@ -95,9 +98,6 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 print("TWINPANE_PHASE TPGesturePortChecks")
                 let countTPGesturePortChecks = try TPGesturePortChecks.run()
                 print("TWINPANE_TPGesturePortChecks_PASS count=\(countTPGesturePortChecks)")
-                print("TWINPANE_PHASE TPCardHandleUIKitChecks")
-                let countTPCardHandleUIKitChecks = try await checkCardHandles(in: window)
-                print("TWINPANE_TPCardHandleUIKitChecks_PASS count=\(countTPCardHandleUIKitChecks)")
                 print("TWINPANE_PHASE TPCardCornerChecks")
                 let countTPCardCornerChecks = try TPCardCornerChecks.run(in: window)
                 print("TWINPANE_TPCardCornerChecks_PASS count=\(countTPCardCornerChecks)")
@@ -565,16 +565,30 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
         return ticket
     }
     func revealed(_ ticket: TPRuntimeFirstLaunch) async throws -> UIButton {
+        let entered = DispatchTime.now().uptimeNanoseconds
+        failedRelease = "button"
         await afterMain(0.60)
-        guard let current = button(), current.frame.height >= 44, waiting() === ticket,
-              current.frame.height == current.frame.width, current.frame.width <= 52,
-              current.currentTitle == nil, current.currentImage != nil, current.accessibilityLabel == "取消打开浮窗",
-              current.layer.cornerRadius == current.frame.width / 2, current.isEnabled, !current.isHidden,
-              current.superview === canvas, current.window === window,
-              canvas.subviews.filter({ $0.accessibilityIdentifier == "TwinPane.cancelWait" }).count == 1,
-              window.hitTest(current.convert(CGPoint(x: current.bounds.midX, y: current.bounds.midY), to: window), with: nil) === current,
-              window.hitTest(point, with: nil) !== handle, window.hitTest(outside, with: nil) === previous,
-              window.hitTest(middle, with: nil) === center, window.rootViewController?.presentedViewController == nil else {
+        let wake = DispatchTime.now().uptimeNanoseconds
+        guard let current = button(),
+              clause(current.frame.height >= 44, "height"),
+              clause(waiting() === ticket, "waiting"),
+              clause(current.frame.height == current.frame.width, "square"),
+              clause(current.frame.width <= 52, "width"),
+              clause(current.currentTitle == nil, "title"),
+              clause(current.currentImage != nil, "image"),
+              clause(current.accessibilityLabel == "取消打开浮窗", "label"),
+              clause(current.layer.cornerRadius == current.frame.width / 2, "radius"),
+              clause(current.isEnabled, "enabled"),
+              clause(!current.isHidden, "visible"),
+              clause(current.superview === canvas, "parent"),
+              clause(current.window === window, "window"),
+              clause(canvas.subviews.filter({ $0.accessibilityIdentifier == "TwinPane.cancelWait" }).count == 1, "unique"),
+              clause(window.hitTest(current.convert(CGPoint(x: current.bounds.midX, y: current.bounds.midY), to: window), with: nil) === current, "centerHit"),
+              clause(window.hitTest(point, with: nil) !== handle, "edgeHit"),
+              clause(window.hitTest(outside, with: nil) === previous, "outsideHit"),
+              clause(window.hitTest(middle, with: nil) === center, "middleHit"),
+              clause(window.rootViewController?.presentedViewController == nil, "noModal") else {
+            print("TWINPANE_REVEAL_FAILURE first=\(failedRelease) ticket=\(ObjectIdentifier(ticket)) borrowed=\(carrier != nil) enteredNS=\(entered) wakeNS=\(wake) endNS=\(DispatchTime.now().uptimeNanoseconds) completion=\(ticket.waitingCompletion != nil)")
             throw RingOwnedChecks.Failure.assertion("Missing exact cancel action, lost background hit or modal wait")
         }
         return current

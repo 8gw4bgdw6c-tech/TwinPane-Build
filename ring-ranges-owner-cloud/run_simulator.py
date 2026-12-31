@@ -205,7 +205,7 @@ try:
                        for line in lines if line.startswith('TWINPANE_APP_OVERRIDES_PASS ')]
     assert len(override_checks) == 1 and override_checks[0] and int(override_checks[0].group(1)) >= 14, override_checks
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardHandleUIKitChecks TPCardCornerChecks TPMiniPortChecks animation-lifecycle'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch TPCardHandleUIKitChecks active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardCornerChecks TPMiniPortChecks animation-lifecycle'.split()],phases
     assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==136 and r['cardGestureChecks']==466,r
     assert r['ringShortcutFixture'] is True
     assert r['mountedHandles']==['active','editing','restored']

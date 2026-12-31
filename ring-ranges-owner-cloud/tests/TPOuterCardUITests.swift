@@ -48,8 +48,8 @@ final class TPOuterCardUITests: XCTestCase {
         XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(start))
         XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(CGPoint(x: start.x, y: start.y + dy)))
         if swipeFromHandle { XCTAssertFalse(down) }
-        // Xcode 16.4 excludes the coordinate velocity swipe on iOS.
-        drag(app, start, CGVector(dx: 0, dy: dy), hold: swipeFromHandle ? 0 : 0.05, speed: speed)
+        // Use the no-dwell stroke for both Scene-backed flicks. Read the actual prediction below.
+        drag(app, start, CGVector(dx: 0, dy: dy), hold: (down || swipeFromHandle) ? 0 : 0.05, speed: speed)
         wait(app) { $0["homeEnd"] == 1 }
         let end = state(app)
         guard end["accepted"] == 1, end["sameEnd"] == 1, end["isHome"] == 1,
