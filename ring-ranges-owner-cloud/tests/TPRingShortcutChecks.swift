@@ -141,7 +141,9 @@ enum TPRingShortcutChecks {
         let app = TPSettingsApplication(image: nil, title: "A", bundleID: "a", isSystem: false,
             isCustom: false, isEnabled: false, connection: .connected)
         let first = try TPCardViewController(checkingApplication: app, configuration: config, asIcon: false)
-        let sibling = try TPCardViewController(checkingApplication: app, configuration: config, asIcon: false)
+        let visible = TPSettingsApplication(image: UIImage(), title: "A", bundleID: "a", isSystem: false,
+            isCustom: false, isEnabled: false, connection: .connected)
+        let sibling = try TPCardViewController(checkingApplication: visible, configuration: config, asIcon: false)
         try pin(0)
         try stack.addCard(first)
         try release()
@@ -151,8 +153,17 @@ enum TPRingShortcutChecks {
             .shortcut("c"), .shortcut("d"), .shortcut("e"), .shortcut("b")]
         try check(launched == good && ring.items(in: stack).map(\.id) == mixed && selection.managerCount == 6,
                   "Window insertion reused a shortcut index, hid a sibling, or duplicated the shortcut")
-        try pin(1); try release()
-        try check(launched == good && stack.floatingCards.first === sibling, "Window prefix lost its old slot")
+        try pin(0)
+        try check(!TPSystemRingInput.selectsItem(ring.items(in: stack), pinned: selection.hasPinnedSelection,
+            index: selection.selectedIndex), "Blank first slot borrowed its sibling's icon")
+        try release()
+        try check(stack.floatingCards.isEmpty && launched == good, "Blank window slot selected another item")
+        try pin(1)
+        try check(first.floatingID != sibling.floatingID && TPSystemRingInput.selectsItem(ring.items(in: stack),
+            pinned: selection.hasPinnedSelection, index: selection.selectedIndex), "Visible sibling was not selectable")
+        try release()
+        try check(launched == good && stack.floatingCards.count == 1 && stack.floatingCards.first === sibling,
+                  "Window prefix lost its old slot")
         try pin(2); try release()
         try check(launched == good + ["c:1"] && stack.floatingCards.first === sibling,
                   "Shortcut invoked the ordinary window switch")

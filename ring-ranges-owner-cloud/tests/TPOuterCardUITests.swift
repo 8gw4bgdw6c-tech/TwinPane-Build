@@ -40,13 +40,20 @@ final class TPOuterCardUITests: XCTestCase {
     }
 
     // A requested XCUITest speed is not SwiftUI's predicted release delta.
-    private func flickHome(_ app: XCUIApplication, frame: CGRect, down: Bool) {
+    private func flickHome(_ app: XCUIApplication, frame: CGRect, down: Bool, swipeFromHandle: Bool = false) {
         let start = CGPoint(x: frame.midX, y: frame.maxY + 14)
-        let dy: CGFloat = down ? 340 : -340
-        XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(CGPoint(x: start.x, y: start.y + dy)))
         XCTAssertEqual(state(app)["homeEnd"], 0, "A previous drag release was already recorded")
-        // Twice the old upward travel and speed, preserving the nominal stroke duration.
-        drag(app, start, CGVector(dx: 0, dy: dy), speed: XCUIGestureVelocity(rawValue: 2500))
+        let speed = XCUIGestureVelocity(rawValue: 2500)
+        if swipeFromHandle {
+            // Same exact bottom edge and velocity request, one real swipe, no press-drag tail.
+            XCTAssertFalse(down)
+            XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(start))
+            coordinate(app, start).swipeUp(velocity: speed)
+        } else {
+            let dy: CGFloat = down ? 340 : -340
+            XCTAssertTrue(app.frame.insetBy(dx: 14, dy: 14).contains(CGPoint(x: start.x, y: start.y + dy)))
+            drag(app, start, CGVector(dx: 0, dy: dy), speed: speed)
+        }
         wait(app) { $0["homeEnd"] == 1 }
         let end = state(app)
         guard end["accepted"] == 1, end["sameEnd"] == 1, end["isHome"] == 1,
@@ -155,7 +162,7 @@ final class TPOuterCardUITests: XCTestCase {
         }
         wait(app) { abs($0["w", default: 0] - Double(original.width)) < 1 }
         let restored = frame(app)
-        flickHome(app, frame: restored, down: false)
+        flickHome(app, frame: restored, down: false, swipeFromHandle: true)
         wait(app) { $0["withdrawn"] == 1 && $0["inputOff"] == 1 && $0["retired"] == 0 &&
             $0["same"] == 1 && $0["full"] == 0 }
         drag(app, edge, CGVector(dx: -84, dy: 0), hold: 0.02, speed: .fast)

@@ -192,6 +192,7 @@ try:
     assert type(r['keyboardRouteChecks']) is int and r['keyboardRouteChecks'] == 20
     assert lines.count('TWINPANE_KEYBOARD_ROUTE_PASS checks=20 actualUIKit=true realPair=false realKeyboard=false') == 1
     assert lines.count('TWINPANE_NATIVE_FIRST_FIXTURE cases=11 realScene=false routeAuthorized=false') == 1
+    assert lines.count('TWINPANE_EXTERNAL_OWNER_FIXTURE cases=12 realScene=false routeAuthorized=false') == 1
     assert lines.count('TWINPANE_MIXED_SHORTCUT_PASS checks=28')==1
     assert lines.count('TWINPANE_TOOL_SEARCH_PASS checks=12')==1
     assert lines.count('TWINPANE_CATALOGUE_PASS released=24 denied=13 realActions=false')==1

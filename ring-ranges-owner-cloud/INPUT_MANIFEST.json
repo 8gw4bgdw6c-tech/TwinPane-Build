@@ -11,7 +11,7 @@
     "layout/Library/PreferenceBundles/TwinPanePreferences.bundle/Info.plist": "3fb3914a7bc3a07875a5cf0a22b787b13923b4a9401f843c29c896f0e66d2e31",
     "layout/Library/PreferenceLoader/Preferences/TwinPane.plist": "dccb41162a66db9cffc5706e79ed2ab3d69c6f84e248454042dc5b65aaf6e40e",
     "native/TPActiveSceneSelection.h": "60de58a9cf19cbd4684ac5f8337ce6d3a25c7421482038d833384f8d534fc668",
-    "native/TPKeyboardSceneHost.inc": "73ae1c7ad2acd20316eeab6b3ec8aebd3c93972beb216460ea0da86c4dbbd034",
+    "native/TPKeyboardSceneHost.inc": "a3b3382aa63af7d6ba8e69ce5520750df6481b39ae2737fe0234434968f4b880",
     "native/TPRingMaterialBridge.h": "3d7c38100265549c454da76fd02ec5a15e4d720f23623b3c544c43e9d015aa41",
     "native/TPRingMaterialBridge.m": "0300337bf653a18b3e38e943f781fdbdd750048c157dcb65a4ebda050b483685",
     "native/TPRuntimeActiveSceneBootstrap.mm": "6dca3e3b450510484596bbc2035422e3a916c635b44d6b739f962fb5bdfeb5a0",
@@ -22,7 +22,7 @@
     "native/TPRuntimeSettingsDiagnostics.h": "3d3fdf72dfdc503409a4e4ba7becfe120cff62178fe5347108d74dde6bb14f05",
     "native/TPRuntimeSettingsEntry.mm": "c0810f2f18affe61256425f95d1f7eaa4fa3452bcb6130b57f25284ca6f26027",
     "native/TPRuntimeWindowHook.mm": "e4cb3c003cd4c6688db1e0c31edc8886c6a03ceea0c18f94fcb0c1377163f675",
-    "native/TPSceneHost.h": "d15fca690671cbf1ac86c58fdb1355f64ad16fddf815e10cede3ddb3dc87bb2d",
+    "native/TPSceneHost.h": "6c2c73e52efa68e335b8341ae08e83409a6b19f5556d8f1ccc418505943110f1",
     "native/TPSceneHost.mm": "3a8a122999540dcce0f6f2fd109f0526e134cfabed2dffb9aaa27bb8fe677288",
     "native/TPShortcutRequests.h": "464651c4dbbd164f718c3a3a040d13b716df0a566d01d48c065d457c3c221876",
     "native/TPShortcutRequests.mm": "991b93e06e639b46526c1dbf58a7d36012bbb76da8a8175d38c2bea0f22e0e08",
@@ -50,7 +50,7 @@
     "source/TPGestureContract.swift": "d86b1d63e65b33e8abb14d1376c762abc79a8013ad1b1f842dd48a22e4dbf731",
     "source/TPHomeTapSequence.swift": "bb8c23b807f35f640f16f1bad021ddaf3fd1bdf1f0500fabc2fca8b428889a70",
     "source/TPKeyboardPreferences.swift": "b73288b4ef103be6a707cd5dac99eeac205b78155b17c57c220457381c0bef60",
-    "source/TPKeyboardSession.swift": "316b61d9d9f39fb214615b9882bcbff2d3cde19899fd8e8da0d9805801dc230f",
+    "source/TPKeyboardSession.swift": "3dbe58a3d8bea8600f958f9fd63040cca1929b823aca11d69dd27f133891f47b",
     "source/TPKeyboardTransition.swift": "7bdebe585c866769a127a3c560ee30c58a5b57476d32a960b49642a8acb78f70",
     "source/TPNativeCanvasView.swift": "fc089da75c05b4a1aa9e1ee1e4eb6101e5f14ad3f1d220079d16c5883a1e8c04",
     "source/TPOriginalPreferences.swift": "058ddbf96de9704902a3d163406292a3dfd03f2fa5cca275cf69371c2ead86d9",
@@ -124,5 +124,5 @@
     "ui/Tests/TPShortcutSearchChecks.swift": "b8bbbfe8f06a58c8a2d41c0ea084c02bf248e2cc511349455b62dfcc600c7764",
     "ui/Tests/TPSystemShortcutChecks.swift": "713e3facedc8e23ee8f39afbfec3150a9630f39d3f108638ed94da1911fbc702"
   },
-  "stage_seal_sha256": "8c9b7aa205beb2812b3d5dbe92016eaa5b3b39fe24c2bad004ca37543460eb8b"
+  "stage_seal_sha256": "b4927b2d90e248b59c986f3c5e1d07c4796960b63820c8e7cdbe6d69852520a1"
 }

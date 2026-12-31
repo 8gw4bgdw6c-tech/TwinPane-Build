@@ -12,6 +12,29 @@ enum TPKeyboardLifecycleChecks {
             if !value() { throw Failure.assertion(label) }
         }
         let owner = NSObject(), foreign = NSObject()
+        // Separate from the existing twenty lifecycle assertions. These are
+        // identity fixtures, not private Scene or keyboard input receipts.
+        let app: [String: Any] = ["scene": owner, "token": NSObject(), "layerManager": NSObject(),
+                                  "layer": NSObject(), "present": true, "paired": false]
+        let external: [String: Any] = ["keyboardScene": NSObject(), "settings": NSObject(), "identifier": "keyboard"]
+        func matches(_ latest: [String: Any], _ readback: [String: Any]) -> Bool {
+            TPKeyboardSession.sameExternalOwner(app as NSDictionary, latest as NSDictionary,
+                                               external as NSDictionary, readback as NSDictionary)
+        }
+        guard matches(app, external), !matches(app, [:]) else { throw Failure.assertion("external registration") }
+        for key in ["scene", "token", "layerManager", "layer", "window", "present", "paired"] {
+            var next = app
+            if key == "present" { next[key] = false }
+            else if key == "paired" { next[key] = true }
+            else { next[key] = foreign }
+            guard !matches(next, external) else { throw Failure.assertion("external app: " + key) }
+        }
+        for key in ["keyboardScene", "settings", "identifier"] {
+            var next = external
+            if key == "identifier" { next[key] = "changed" } else { next[key] = foreign }
+            guard !matches(app, next) else { throw Failure.assertion("external keyboard: " + key) }
+        }
+        print("TWINPANE_EXTERNAL_OWNER_FIXTURE cases=12 realScene=false routeAuthorized=false")
         var s = TPKeyboardTransition()
         s.willShow(); s.sawExactLayer(); s.didShow()
         s.request(native: true, effective: false)
