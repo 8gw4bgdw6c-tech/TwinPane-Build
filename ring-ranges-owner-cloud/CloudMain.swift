@@ -825,12 +825,25 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
     }
     if let carrier {
         carrier.rejectWaitHit = true
+        failedRelease = "none"
+        let reserveNS = DispatchTime.now().uptimeNanoseconds
         let rejected = try reserve()
         await afterMain(0.65)
-        guard carrier.refused, released(), rejected.waitingCompletion == nil,
-              notice()?.text?.contains("无法点击取消按钮") == true, notice()?.isUserInteractionEnabled == false else {
+        let wakeNS = DispatchTime.now().uptimeNanoseconds
+        guard clause(carrier.refused, "refused"), released(),
+              clause(rejected.waitingCompletion == nil, "completion"),
+              clause(notice()?.text?.contains("无法点击取消按钮") == true, "noticeText"),
+              clause(notice()?.isUserInteractionEnabled == false, "noticePassive") else {
+            let sampleNS = DispatchTime.now().uptimeNanoseconds
+            let label = notice()
+            print("TWINPANE_REJECT_FAILURE first=\(failedRelease) ticket=\(ObjectIdentifier(rejected)) reserveNS=\(reserveNS) refusedNS=\(carrier.refusedNS) wakeNS=\(wakeNS) sampleNS=\(sampleNS)")
+            print("TWINPANE_REJECT_NOTICE label=\(viewID(label)) previous=\(label === second) text=\(String(reflecting: label?.text))")
+            await afterMain()
+            let nextLabel = notice()
+            print("TWINPANE_REJECT_NEXT atNS=\(DispatchTime.now().uptimeNanoseconds) label=\(viewID(nextLabel)) previous=\(nextLabel === second) text=\(String(reflecting: nextLabel?.text))")
             throw RingOwnedChecks.Failure.assertion("Unreachable delayed cancel kept the gate or hid the reason")
         }
+        print("TWINPANE_REJECT_PASS reserveNS=\(reserveNS) refusedNS=\(carrier.refusedNS) wakeNS=\(wakeNS)")
         carrier.rejectWaitHit = false
     }
     let inactive = TPWaitingSceneFixture()
@@ -888,9 +901,11 @@ private func checkLaunchRecovery(_ window: UIWindow, _ settings: TPSettingsStore
 private final class A31CarrierFixture: UIWindow {
     var rejectWaitHit = false
     var refused = false
+    var refusedNS: UInt64 = 0
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let original = super.hitTest(point, with: event)
         if rejectWaitHit, original?.accessibilityIdentifier == "TwinPane.cancelWait" {
+            if !refused { refusedNS = DispatchTime.now().uptimeNanoseconds }
             refused = true
             return nil
         }

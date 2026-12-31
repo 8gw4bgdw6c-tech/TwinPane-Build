@@ -97,6 +97,20 @@ final class TPOuterCardUITests: XCTestCase {
         let enabled = frame(app)
         drag(app, CGPoint(x: enabled.minX - 14, y: enabled.midY + enabled.height * 0.25), CGVector(dx: -25, dy: 10))
         wait(app) { abs($0["x", default: 0] - Double(enabled.minX)) > 8 }
+        // The last side drag cannot resize this non-Scene fixture. Start the
+        // next drag inside its layout rectangle but outside its rounded canvas.
+        let beforeCutout = frame(app)
+        let inset = beforeCutout.width / 300 * 36 * 0.15
+        let cutout = CGPoint(x: beforeCutout.minX + inset, y: beforeCutout.minY + inset)
+        XCTAssertTrue(beforeCutout.contains(cutout))
+        drag(app, cutout, CGVector(dx: -30, dy: -35))
+        wait(app) { sample in
+            guard let width = sample["w"] else { return false }
+            return width > Double(beforeCutout.width) + 6 && sample["inRect"] == 1 &&
+                sample["resolvedEdge"] == 1 && sample["band"] == 1 &&
+                sample["homeEnd"] == 1 && sample["accepted"] == 1 && sample["isHome"] == 0
+        }
+        print("TWINPANE_CUTOUT_DRAG_PASS")
         app.terminate()
     }
 
