@@ -158,7 +158,13 @@ try:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
     # Total receipt remains 945: RingOwnedChecks owns that count; edgeRangeChecks is a separate 136-case group.
-    r=json.loads(raw);assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==945 and r['mainThread'] and r['simulator'],r
+    r=json.loads(raw)
+    # Emit a bounded test receipt before diagnostics and the separate XCUI suite.
+    print('TP_STATE_RECEIPT',sha(raw),json.dumps([r.get('status'),str(r.get('error',''))[:600]],ensure_ascii=False),flush=True)
+    for row in r.get('checksOutput','').splitlines():
+        if row.startswith(('TWINPANE_BANNER_RETURN ','TWINPANE_REJECT_','TWINPANE_REVEAL_FAILURE ','TWINPANE_NO_TAP sample failed=')):
+            print('TP_STATE_TRACE',json.dumps(row[:480],ensure_ascii=False),flush=True)
+    assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==945 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
@@ -297,6 +303,7 @@ try:
         'other_stage_inputs_unchanged':unchanged,'render_observation_original_sha256':sha(original_root.encode()),'render_observation_adapted_sha256':sha(observed_text.encode()),'original_test_sha256':sha(original.encode()),'adapted_test_sha256':sha(transformed.encode()),
         'assertions_changed':True,'harness_sha256':sha((D/'CloudMain.swift').read_bytes()),'simulator_shell_adhoc_signed':True,'not_arm64e_runtime_validation':True})
 except Exception as error:
+    print('TP_STATE_STOP',type(error).__name__,'line',traceback.extract_tb(error.__traceback__)[-1].lineno,'touchStarted',ui_started,flush=True)
     result.update({'status':'CLOUD_SIMULATOR_FAILED_NO_AUTO_RETRY','error':repr(error)})
     (O/'exception.txt').write_text(traceback.format_exc())
     # Diagnose only this cloud simulator. Never relaunch, restart or declare success here.
