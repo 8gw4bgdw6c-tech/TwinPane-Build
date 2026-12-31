@@ -126,8 +126,11 @@ final class TPCardGestureFixture: UIViewController {
             guard let window = view.window else {
                 throw TPConfigurationError.invalid("card fixture needs an attached window")
             }
+            // Leave room below the fullscreen test's Home edge for a full downward stroke.
+            let canvas = testsHandle ? bounds.insetBy(dx: 0, dy: 100) :
+                bounds.divided(atDistance: bounds.height * 0.55, from: .minYEdge).slice
             let config = try TPRuntimeLaunchConfiguration.make(preferences: prefs, orientation: 1,
-                screenBounds: window.screen.bounds, canvasBounds: bounds.insetBy(dx: 0, dy: 100), cornerRadius: radius)
+                screenBounds: window.screen.bounds, canvasBounds: canvas, cornerRadius: radius)
             let app = TPSettingsApplication(image: nil, title: id, bundleID: id, isSystem: false,
                 isCustom: false, isEnabled: false, connection: .connected)
             owner = try TPCardViewController(checkingApplication: app, configuration: config,

@@ -91,6 +91,9 @@ try:
     assert script.count(anchor)==1
     additional = ' '.join(['CloudMain.swift', 'TPApplicationShortcutChecks.swift',
                            'TPRenderedDirectoryCheck.swift', *extra_swift])
+    # Simulator state host only. No release or XCUITest target receives this macro.
+    assert script.count('-D TP_RING_STATE_CHECKS') == 1
+    script = script.replace('-D TP_RING_STATE_CHECKS', '-D TP_RING_STATE_CHECKS -D TP_NATIVE_FIRST_MOUNT_TEST')
     script=script.replace(anchor,anchor.replace('RingOwnedChecks.swift','RingOwnedChecks.swift '+additional,1))
     sdk=run('sdk',['xcrun','--sdk','iphonesimulator','--show-sdk-path']).strip()
     version=run('sdk-version',['xcrun','--sdk','iphonesimulator','--show-sdk-version']).strip();assert version=='18.5',version
@@ -188,6 +191,7 @@ try:
     assert lines.count('TWINPANE_KEYBOARD_LIFECYCLE_PASS checks=26 actualUIKit=true realPair=false realKeyboard=false')==1
     assert type(r['keyboardRouteChecks']) is int and r['keyboardRouteChecks'] == 20
     assert lines.count('TWINPANE_KEYBOARD_ROUTE_PASS checks=20 actualUIKit=true realPair=false realKeyboard=false') == 1
+    assert lines.count('TWINPANE_NATIVE_FIRST_FIXTURE cases=11 realScene=false routeAuthorized=false') == 1
     assert lines.count('TWINPANE_MIXED_SHORTCUT_PASS checks=28')==1
     assert lines.count('TWINPANE_TOOL_SEARCH_PASS checks=12')==1
     assert lines.count('TWINPANE_CATALOGUE_PASS released=24 denied=13 realActions=false')==1

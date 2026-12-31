@@ -5,6 +5,88 @@ import SwiftUI
 /// stack on the main thread, not the live overlay. No synthetic UITouch events.
 @MainActor enum TPCardHandleUIKitChecks {
     enum Failure: Error { case assertion(String) }
+    #if TP_RING_STATE_CHECKS && TP_NATIVE_FIRST_MOUNT_TEST
+    private static func firstMount(_ config: NSDictionary, in stack: TPWindowStackController,
+                                   window: UIWindow) throws {
+        let app = TPSettingsApplication(image: nil, title: "test", bundleID: "demo.first",
+            isSystem: false, isCustom: false, isEnabled: false, connection: .connected)
+        let cases = [("external", 0), ("inactive", 0), ("present", 1), ("unclear", 2),
+                     ("manager", 3), ("token", 3), ("owner", 3), ("window", 3),
+                     ("newLayer", 3), ("invalidated", 3), ("exact", 3)]
+        for (key, expectedReads) in cases {
+            let scene = TPActionSceneFixture()
+            scene.isValid = true; scene.isActive = key != "inactive"
+            scene.listed = true; scene.hosting = true
+            try stack.beginSceneMount(scene)
+            defer { stack.finishSceneMount(scene) }
+            let host = try scene.makeTestHost()
+            let card = try TPCardViewController(checkingApplication: app, configuration: config,
+                asIcon: false, checkingHost: host)
+            card.checkActivity(.launching(UUID()))
+            let standby = UIView(), container = UIView()
+            host.view.addSubview(container)
+            let token = NSObject(), manager = NSObject(), owner = NSObject(), presenter = NSObject()
+            var reads = 0, honest = true
+            do {
+                let receipt = try card.checkFirstAppMount(scene, stack: stack, window: window,
+                    native: key != "external", standby: standby) { session in
+                    reads += 1
+                    let state = session.snapshot
+                    honest = honest && state["selectedNative"] as? Bool == (reads > 1) &&
+                        state["verifiedAppMount"] as? Bool == false && state["effectiveNative"] as? Bool == false &&
+                        state["routeAuthorized"] as? Bool == false && state["naturalHidden"] as? Bool == false
+                    var raw: [String: Any] = ["scene": scene, "token": token, "layerManager": manager,
+                        "present": key == "present", "paired": false, "routeAuthorized": false]
+                    if reads > 1 {
+                        raw["window"] = window; raw["appView"] = host.view; raw["appOwner"] = owner
+                        raw["container"] = container; raw["appPresenter"] = presenter
+                        raw["hostsClear"] = key != "unclear"
+                    }
+                    if reads == 3 {
+                        switch key {
+                        case "manager": raw["layerManager"] = NSObject()
+                        case "token": raw["token"] = NSObject()
+                        case "owner": raw["appOwner"] = NSObject()
+                        case "window": raw["window"] = UIWindow(frame: window.frame)
+                        case "newLayer": raw["present"] = true
+                        case "invalidated": session.invalidate("fixture")
+                        default: break
+                        }
+                    }
+                    return raw as NSDictionary
+                }
+                let state = receipt.snapshot
+                guard key == "exact", host.view.window === window, standby.superview == nil,
+                      state["verifiedAppMount"] as? Bool == true, state["effectiveNative"] as? Bool == false,
+                      state["routeAuthorized"] as? Bool == false, state["naturalHidden"] as? Bool == false,
+                      state["pending"] as? Bool == true,
+                      let mounted = card.keyboardLifecycleSnapshot(),
+                      mounted["verifiedAppMount"] as? Bool == true,
+                      mounted["effectiveNative"] as? Bool == false,
+                      mounted["routeAuthorized"] as? Bool == false else {
+                    throw Failure.assertion("false receipt or card-session binding: " + key)
+                }
+                do {
+                    try receipt.checkFirstMount(of: scene, in: window) { throw Failure.assertion("replayed") }
+                    throw Failure.assertion("duplicate accepted")
+                } catch TPConfigurationError.invalid(let reason) where reason == "native App first mount already consumed" { }
+                receipt.invalidate("fixture")
+                guard receipt.snapshot["verifiedAppMount"] as? Bool == false else { throw Failure.assertion("stale") }
+                try stack.removeCard(card)
+                guard receipt.snapshot["retired"] as? Bool == true,
+                      card.keyboardLifecycleSnapshot() == nil else {
+                    throw Failure.assertion("retired card kept keyboard session")
+                }
+            } catch TPConfigurationError.invalid(let why) where why == "native App first mount rejected" && key != "exact" { }
+            guard reads == expectedReads, honest, host.isClosed, card.isRetired,
+                  card.parent == nil, !stack.hasCardChildren, host.view.superview == nil else {
+                throw Failure.assertion("first mount: " + key)
+            }
+        }
+        print("TWINPANE_NATIVE_FIRST_FIXTURE cases=\(cases.count) realScene=false routeAuthorized=false")
+    }
+    #endif
+
     static func run(in stack: TPWindowStackController) async throws -> Int {
         var modes = 0
         guard let canvas = stack.viewIfLoaded as? TPWindowStackView,
@@ -22,6 +104,9 @@ import SwiftUI
             let config = try TPRuntimeLaunchConfiguration.make(preferences: prefs, orientation: 1,
                 screenBounds: screen, canvasBounds: canvas.bounds)
             let values = try TPWindowConfiguration(config)
+            #if TP_RING_STATE_CHECKS && TP_NATIVE_FIRST_MOUNT_TEST
+            if !four { try firstMount(config, in: stack, window: window) }
+            #endif
             try check(abs(values.gestureWidth - band) < 0.001, "wrong launch width")
             let button = UIButton(type: .system)
             button.setTitle("native", for: .normal)
