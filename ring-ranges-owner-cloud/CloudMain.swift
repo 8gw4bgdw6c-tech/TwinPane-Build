@@ -1305,6 +1305,9 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
           let button = descendant(UIButton.self, in: root), button.window === window,
           button.accessibilityIdentifier == "TwinPane.launch.remove", button.bounds.height >= 44,
           button.bounds.width >= 44 else { throw RingOwnedChecks.Failure.assertion("Missing timed button or hit region") }
+    // The gesture surface is keyed by epoch and may detach on withdrawal.
+    // Keep the exact original button center in this UIWindow instead.
+    guard region.window === window else { throw RingOwnedChecks.Failure.assertion("Detached initial banner region") }
     let area = button.convert(button.bounds, to: region)
     let center = CGPoint(x: area.midX, y: area.midY)
     let corners = [CGPoint(x: area.minX, y: area.minY), CGPoint(x: area.maxX, y: area.minY),
@@ -1370,7 +1373,8 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
     card.checkSceneEvent(token, state: 1)
     try await settle()
     let next = descendant(UIButton.self, in: root)
-    let nextHit = hit(center)
+    let bannerPoint = region.convert(center, to: window)
+    let nextHit = window.hitTest(bannerPoint, with: nil)
     expect("phase.content", card.checkedNotice?.phase == .content)
     expect("phase.visible", next != nil)
     expect("phase.replaced", next != nil && next !== button)
@@ -1378,7 +1382,7 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
     card.withdrawFloating()
     try await settle()
     expect("hidden.absent", descendant(UIButton.self, in: root) == nil)
-    expect("hidden.clear", root.hitTest(root.convert(center, from: region), with: nil) == nil)
+    expect("hidden.clear", root.hitTest(root.convert(bannerPoint, from: window), with: nil) == nil)
     card.presentFloating(from: nil)
     try await settle()
     expect("restored.visible", descendant(UIButton.self, in: root) != nil)
@@ -1388,7 +1392,12 @@ private func checkLaunchBanner(in window: UIWindow) async throws {
     expect("ready.absent", descendant(UIButton.self, in: root) == nil)
     expect("ready.canvas", native.superview === canvas)
     expect("ready.window", native.window === window)
-    expect("ready.hit", hit(center) === native)
+    let readyHit = window.hitTest(bannerPoint, with: nil)
+    expect("ready.hit", readyHit === native)
+    let current = root.hitRegion
+    let actual = readyHit.map { String(reflecting: type(of: $0)) } ?? "nil"
+    let nativePoint = native.convert(bannerPoint, from: window)
+    print("TWINPANE_BANNER_RETURN sameRegion=\(current === region) oldAttached=\(region.window === window) currentAttached=\(current?.window === window) exact=\(readyHit === native) point=\(bannerPoint) nativePoint=\(nativePoint) inside=\(native.bounds.contains(nativePoint)) actual=\(actual)")
     try stack.removeCard(card)
     expect("retired.card", card.isRetired)
     expect("retired.root", root.superview == nil)
