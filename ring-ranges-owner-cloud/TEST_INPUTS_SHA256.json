@@ -7,7 +7,7 @@
   "edge-xcuitest/generate_project.py": "dc93ff6bd57f15b40396279b2a13d11103d98e944d4f69d73e79b454f2ce9530",
   "edge-xcuitest/run_xcuitest.py": "89c21a932623c31ee8bf71e2ae3a6e697a2425d068d5cbb449c833307b2839dd",
   "edge-xcuitest/verify_project.py": "8f0a0b10257a6974b7f14b211707bb1de2e0d0fb4f231bdc1d928f95e3e37760",
-  "run_simulator.py": "e1b5512dd6d4e19777ca939140d271574bcb9a10d26232836313aad2c50a3e05",
+  "run_simulator.py": "df2790c69eaa9fd0271fbfa12661e3b694037e73565da04bc1695e81c34e89f1",
   "tests/TPAnimationUIKitChecks.swift": "ec57d476830b98e53674204cfc1c2c89fd59cfb16416b0b30e1fb1843be6a4d9",
   "tests/TPApplicationShortcutChecks.swift": "a9e86126f73f483cadd6d00e9f51d89218813212b149d93e4d59b7180a47443d",
   "tests/TPCardCornerChecks.swift": "f8c22abf5f0b76df05ab82ba86c5c4be11583de96a3a2bdf5a0066bd605625fd",
