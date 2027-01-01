@@ -350,6 +350,24 @@ import SwiftUI
                 let outstanding = UUID()
                 incoming.checkActivity(.launching(outstanding))
                 try check(!incoming.canRecallFromHandle(settings: store), "Unconfirmed launch allowed")
+                third.publishForeignLayer = true
+                try check(!incoming.canRecallFromHandle(settings: store), "Foreign Scene layer allowed")
+                third.publishForeignLayer = false
+                third.publishMountedLayer = true
+                incoming.view.layoutIfNeeded()
+                for _ in 0..<20 {
+                    if incoming.canRecallFromHandle(settings: store) { break }
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                }
+                try check(stack.withdrawForHandle(incoming, settings: store, whileCurrent: { true }) &&
+                          incoming.floatingWithdrawn && incoming.mountedLaunch?.phase == .confirmation,
+                          "Mounted pending card not independently retractable")
+                try stack.toggleFromHandle(settings: store) { true }
+                try stack.toggleFromHandle(settings: store) { true }
+                try check(!incoming.floatingWithdrawn && !active.floatingWithdrawn && !sibling.floatingWithdrawn &&
+                          incoming.floatingActivity == .launching(outstanding) && incoming.viewIfLoaded === same &&
+                          incoming.mountedLaunch?.phase == .confirmation, "Recall consumed pending receipt")
+                third.publishMountedLayer = false
                 incoming.checkSceneEvent(outstanding, state: 1)
                 try check(incoming.floatingActivity == .launching(outstanding) && incoming.mountedLaunch?.phase == .content,
                           "Accepted launch promoted without content receipt")

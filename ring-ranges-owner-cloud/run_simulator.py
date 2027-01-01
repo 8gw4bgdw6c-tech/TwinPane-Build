@@ -45,7 +45,7 @@ try:
         for member in z.getmembers():
             p=Path(member.name);assert member.isfile() and not p.is_absolute() and '..' not in p.parts
             dest=root/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(z.extractfile(member).read())
-    assert len(m['stage_files'])==123 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
+    assert len(m['stage_files'])==124 and {str(p.relative_to(S)) for p in S.rglob('*') if p.is_file()}==set(m['stage_files'])
     for n,h in m['stage_files'].items(): assert sha((S/n).read_bytes())==h,n
     # Preserve the exact unadapted source for the separate, long-lived UI-test app.
     ui_stage = root/'edge-ui-source'
@@ -157,14 +157,15 @@ try:
             'corner-zero-first.png','corner-zero-repeat.png','corner-zero-fresh.png']:
             if (documents/name).is_file():shutil.copyfile(documents/name,O/name)
     raw=(O/'SIMULATOR_RECEIPT.json').read_bytes()
-    # Total receipt remains 945: RingOwnedChecks owns that count; edgeRangeChecks is a separate 136-case group.
+    # RingOwnedChecks adds 11 launch-background assertions to the prior 945;
+    # the separate 136 edge cases and 9/12 restart fixtures are not folded into it.
     r=json.loads(raw)
     # Emit a bounded test receipt before diagnostics and the separate XCUI suite.
     print('TP_STATE_RECEIPT',sha(raw),json.dumps([r.get('status'),str(r.get('error',''))[:600]],ensure_ascii=False),flush=True)
     for row in r.get('checksOutput','').splitlines():
         if row.startswith(('TWINPANE_BANNER_RETURN ','TWINPANE_REJECT_','TWINPANE_REVEAL_FAILURE ','TWINPANE_NO_TAP sample failed=')):
             print('TP_STATE_TRACE',json.dumps(row[:480],ensure_ascii=False),flush=True)
-    assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==945 and r['mainThread'] and r['simulator'],r
+    assert r['status']=='REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS' and r['assertions']==956 and r['mainThread'] and r['simulator'],r
     assert r['bundleID']==plist['CFBundleIdentifier'],r
     assert r['systemVersion']=='18.5',r
     assert r['initialCompletionChecks']==26,r
@@ -197,6 +198,7 @@ try:
     assert lines.count('TWINPANE_KEYBOARD_LIFECYCLE_PASS checks=26 actualUIKit=true realPair=false realKeyboard=false')==1
     assert type(r['keyboardRouteChecks']) is int and r['keyboardRouteChecks'] == 20
     assert lines.count('TWINPANE_KEYBOARD_ROUTE_PASS checks=20 actualUIKit=true realPair=false realKeyboard=false') == 1
+    assert lines.count('TWINPANE_A59_RESTART_CANDIDATE_PASS bridge=9 receipts=12 realProcess=false realScene=false') == 1
     assert lines.count('TWINPANE_NATIVE_FIRST_FIXTURE cases=11 realScene=false routeAuthorized=false') == 1
     assert lines.count('TWINPANE_EXTERNAL_OWNER_FIXTURE cases=12 realScene=false routeAuthorized=false') == 1
     assert lines.count('TWINPANE_MIXED_SHORTCUT_PASS checks=28')==1

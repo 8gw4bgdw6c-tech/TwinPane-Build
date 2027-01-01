@@ -186,7 +186,10 @@ assert '.onEnded { drag in _ = singleRelease(drag) }' in single
 assert 'if value.second != .hold, singleRelease(drag) { return }' in edge
 assert 'TPRuntimeWindowHost.reportLaunchFailure(error)' in edge.split('case .down:',1)[1]
 assert 'onRightCornerRatio(' not in edge[len(single):]
-assert 'recognizeCornerLongPress(' in edge and 'unsupportedRestart' in edge
+assert 'recognizeCornerLongPress(' in edge and 'onRightCornerRestart(capture)' in edge
+assert 'rightHold(capture)' in edge and 'rightHold(capture, completed: true)' in edge
+assert 'try requestRightCornerRestart(c)' in CARD_CONTROLLER
+assert 'route.restartHoldRejected || !route.permitsRestartHold(touch)' in INPUT
 assert '.contentShape(handle,eoFill:true)' in CARD_RENDERER
 # The foreground call is synchronous: don't mistake sending the message for YES.
 foreground = SCENE_HOST.split('- (BOOL)requestFullscreenBeforeSubmission:',1)[1].split('- (BOOL)holdsScene:',1)[0]
@@ -234,7 +237,8 @@ assert 'takePreviewOrigin()' in WINDOW_HOST and 'let animateCard = !presentedPre
 assert 'if animateCard, let origin { mounted.animateFirstEntry(from: origin) }' in first_launch
 assert 'guard !presentedPreview else' in first_launch and 'presentedPreview = true' in first_launch
 assert not any(x in CARD_CONTROLLER+CARD_RENDERER+WINDOW_HOST for x in ('launchBanner','launch.remove','entrySurface','TwinPane.entry','scheduleLaunchNotice'))
-assert 'content.isMounted(in: root) else { return }' in CARD_CONTROLLER
+assert 'content.isMounted(in: root) || self.content.launchCover?.isDescendant(of: root) == true' in CARD_CONTROLLER
+assert 'var hasContent: Bool { !views.isEmpty }' in (STAGE/'source/TPCardContent.swift').read_text()
 panel=WINDOW_HOST.split('func showLaunchLayers(',1)[1].split('func observeFirstLaunch(',1)[0]
 assert all(token in panel for token in ['guard !views.isEmpty','stack.beginSceneMount(scene)','frame.width < canvas.bounds.width','frame.height < canvas.bounds.height', 'panel.isUserInteractionEnabled = false', 'panel.accessibilityElementsHidden = true', 'panel.addSubview(view)', 'panel.clipsToBounds = true'])
 assert 'layers?.removeFromSuperview()' in WINDOW_HOST and 'TPRuntimeFirstLaunch.cancelPending(for: self)' in WINDOW_HOST
@@ -344,7 +348,7 @@ expected_changed |= {
     "ui/Tests/RingOwnedChecks.swift", "ui/Tests/TPSettingsBackendChecks.swift", "ui/Tests/TPSettingsModelMain.swift", "ui/Tests/TPCardContentChecks.swift"}
 expected_changed.add('source/TwinPaneRingDragGesture.swift')
 expected_changed.add('ui/Tests/TPHomeTapChecks.swift')  # One tap by default; explicit legacy two-tap fixture.
-expected_changed |= {"source/TPCardHitRegion.swift", "source/TPCardRootView.swift"}
+expected_changed |= {"source/TPCardHitRegion.swift", "source/TPCardRootView.swift", "native/TPRuntimeApplications.h"}
 assert set(changed) == expected_changed, ("unexpected production change", sorted(set(changed)-expected_changed), sorted(expected_changed-set(changed)))
 for relative in changed:
     print("CHANGED_SHA256", relative, hashlib.sha256((STAGE / relative).read_bytes()).hexdigest())
@@ -381,7 +385,22 @@ assert 'TPOriginalCornerMarks' not in CARD_RENDERER
 assert '.stroke(Color.black' not in CARD_RENDERER
 assert '.clipShape(RoundedRectangle(cornerRadius:c.cornerRadius,style:.continuous))' in CARD_RENDERER
 assert '.gesture(edgeGesture(canvas:canvas,epoch:gestureEpoch,frame:base))' in CARD_RENDERER
-assert '暂不支持重启应用' in CARD_RENDERER and 'unsupportedRestart=capture.id' in CARD_RENDERER
+assert '暂不支持重启应用' not in CARD_RENDERER and 'unsupportedRestart' not in CARD_RENDERER
+# The exit notification is not an attachment or content receipt. Check the
+# actual order, not just the presence of private selector names.
+restart_native = SCENE_HOST.split('- (BOOL)requestRestartForBundleIdentifier:', 1)[1].split('+ (BOOL)requestSuspendedLaunch', 1)[0]
+assert all(x in restart_native for x in ('"v24@0:8@16"', '"v44@0:8q16B24@28@?36"', 'method_getTypeEncoding',
+    'unique != scene', 'live != client', 'foreground == client', '!current(scene, client, beforeDeactivation)', 'completion:^(BOOL exited)'))
+assert restart_native.index('if (!validate(YES))') < restart_native.index('deactivateWithTransitionContext:nil') < restart_native.index('if (!validate(NO))') < restart_native.index('_killForReason:(NSInteger)1 andReport:NO withDescription:nil')
+assert restart_native.count('_killForReason:(NSInteger)1') == 1 and 'dispatch_async(dispatch_get_main_queue()' in restart_native
+assert 'self.retireForSceneInvalidation()\n            ended?(true)' in CARD_CONTROLLER and 'ended?(false)' in CARD_CONTROLLER
+restart = WINDOW_HOST.split('private func reopenIfReady(', 1)[1].split('// A release point', 1)[0]
+assert restart.index('restart === job, job.exited, job.invalidated, !job.opening') < restart.index('job.opening = true') < restart.index('TPRuntimeFirstLaunch.open(')
+assert 'guard exited else { stopRestart(' in WINDOW_HOST and 'restart === job, !job.opening' in WINDOW_HOST
+assert 'scene !== old.scene' in WINDOW_HOST and 'client !== old.client' in WINDOW_HOST
+assert 'restart.exited, restart.invalidated, existingScene == nil' in first_launch and first_launch.count('requireReplacement(scene)') >= 2
+assert first_launch.index('pending[identifier] = binding') < first_launch.index('owner.handoffRestart(restart)') < first_launch.index('binding.request.request(')
+print('A58_RESTART_SOURCE_CONTRACT_PASS swiftExecuted=false realScene=false')
 print('A40_INTEGRATION_SOURCE_CONTRACT_PASS fixedCanvas=true snapshotFallback=true retireBeforeFlight=true reduceMotion=true swiftExecuted=false')
 animation = (Path(__file__).resolve().parent / 'TPAnimationUIKitChecks.swift').read_text()
 cloud = (Path(__file__).resolve().parents[1] / 'CloudMain.swift').read_text()
@@ -423,8 +442,48 @@ assert 'if !handleRects.contains(where:' in INPUT and 'let route = cardHit(point
 assert 'try deliverCard(route, event, input' in INPUT and 'sample === contact' in INPUT and 'proposal.down != nil' in INPUT
 assert 'route.current(in: stack)' in INPUT and 'self.cardRoute === route' in INPUT
 assert 'model.cardRegion(at:' in CARD_CONTROLLER and 'model.cardRegion(at:' in CARD_RENDERER
-assert CARD_RENDERER.count('model.panOwner == nil') == 3 and 'guard panOwner == nil' in model_source
+assert CARD_RENDERER.count('model.panOwner == nil') == 4 and 'guard panOwner == nil' in model_source
+assert 'guard model.panOwner == nil, capture.region == TPGestureRightCorner' in edge
 assert 'TPGestureContract.homePan(velocity)' in CARD_CONTROLLER and 'input.velocity(in: canvas)' in INPUT
 assert 'v.y < -400' in GESTURE_CONTRACT and 'v.y > 400' in GESTURE_CONTRACT and 'abs(v.x) < 2 * abs(v.y)' in GESTURE_CONTRACT
 assert 'cardRoute(in: borrowed' in cloud and 'TWINPANE_SYSTEM_CARD_ROUTE_PASS' in runner
 print('SYSTEM_CARD_ROUTE_STATIC_ONLY noSimulation=true')
+
+# A59: source wiring only. UIKit behavior is exercised by TPCardContentChecks
+# in the cloud; these checks must not label a cover as a Scene/content receipt.
+def cover_contract(launch, host, controller, content, native):
+    return all((
+        'UILaunchStoryboardName' in native,
+        'instantiateInitialViewController' in native and 'loadNibNamed:name' in native,
+        '_applicationIconImage' not in native,
+        launch.index('pending[identifier] = binding') < launch.index('TPRuntimeApplicationCatalog.launchCover(for: identifier)') < launch.index('try binding.request.request('),
+        'launchCover: windowOwner.takeLaunchCover(self)' in launch,
+        '_ = windowOwner?.takeLaunchCover(self)' in launch,
+        'held.view.transform = .identity' in host and 'held.panel.removeFromSuperview()' in host,
+        'if let launchCover { try card.installLaunchCover(launchCover) }' in host,
+        'var hasContent: Bool { !views.isEmpty }' in content,
+        'views.contains { $0 === candidate }' in content,
+        'canvas.insertSubview(cover, at: 0)' in content,
+        'floatingActivity == .running, content.launchCover != nil' in controller,
+        'DispatchQueue.main.asyncAfter(deadline: .now() + 2)' in controller,
+    ))
+cover_native = (STAGE/'native/TPRuntimeApplications.mm').read_text().split('+ (UIView *)launchCoverForBundleIdentifier:', 1)[1].split('+ (NSArray<NSDictionary', 1)[0]
+cover_content = (STAGE/'source/TPCardContent.swift').read_text()
+cover_sources = [first_launch, WINDOW_HOST, CARD_CONTROLLER, cover_content, cover_native]
+assert cover_contract(*cover_sources)
+for index, old, new in [
+    (0, 'launchCover: windowOwner.takeLaunchCover(self)', 'launchCover: nil'),
+    (0, '_ = windowOwner?.takeLaunchCover(self)', ''),
+    (1, 'held.view.transform = .identity', ''),
+    (2, 'floatingActivity == .running, content.launchCover != nil', 'content.launchCover != nil'),
+    (3, 'var hasContent: Bool { !views.isEmpty }', 'var hasContent: Bool { !views.isEmpty || launchCover != nil }'),
+    (3, 'canvas.insertSubview(cover, at: 0)', 'canvas.addSubview(cover)'),
+    (4, 'UILaunchStoryboardName', 'CFBundleIconName'),
+]:
+    variant = cover_sources.copy()
+    assert old in variant[index]
+    variant[index] = variant[index].replace(old, new)
+    assert not cover_contract(*variant), ('missed cover wiring negative', index, old)
+print('A59_LAUNCH_BACKGROUND_SOURCE_WIRING_PASS negatives=7 UIKitExecuted=false')
+import runpy
+runpy.run_path(str(ROOT/'tests/check_restart_gate.py'))

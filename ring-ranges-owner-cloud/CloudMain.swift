@@ -52,6 +52,8 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                       scene.activationState == .foregroundActive else {
                     throw RingOwnedChecks.Failure.assertion("Missing active simulator UIWindowScene")
                 }
+                try TPCardContentChecks.checkShortSceneFit()
+                print("TWINPANE_SHORT_SCENE_HOST_PASS simulatedScene=true clientBounds=false")
                 let keyboardLifecycleChecks = try TPKeyboardLifecycleChecks.run()
                 let keyboardRouteChecks = try TPKeyboardLifecycleChecks.runRoute()
                 print("TWINPANE_PHASE TPCardHandleUIKitChecks")
@@ -64,6 +66,7 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 let count = try RingOwnedChecks.run()
                 print("TWINPANE_PHASE completion")
                 let completionChecks = try await checkInitialCompletionRouting()
+                try checkRestartCandidate(in: window)
                 print("TWINPANE_PHASE entry")
                 let entryChecks = try await checkEntryOwnerControl(in: window)
                 print("TWINPANE_PHASE motion")
@@ -1712,4 +1715,42 @@ private func checkAnimationLifecycle(in window: UIWindow) async throws -> [Strin
     }
     stack.view.layoutIfNeeded()
     return try await TPAnimationUIKitChecks.run(in: stack)
+}
+
+// Candidate only until an explicitly approved SDK run executes this entry.
+@MainActor
+private func checkRestartCandidate(in window: UIWindow) throws {
+    let configuration: NSDictionary = [
+        "referenceWidth":393,"referenceHeight":702,
+        "availableX":0,"availableY":0,"availableWidth":393,"availableHeight":852,
+        "initialX":80,"initialY":140,"initialWidth":196.5,"initialHeight":351,
+        "cornerRadius":12,"gestureWidth":16,"fourEdges":true,"splitCorners":true,
+        "minimumScale":0.1,"maximumScale":2,"springDamping":1.1]
+    let preferences = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 17,
+        customDampingEnabled: false, damping: 1, fourEdges: false)
+    let settings = try TPSettingsStore(preferences: preferences, applications: [], headerApplicationIDs: [])
+    let stack = TPWindowStackController()
+    var card: TPCardViewController?, failure: Error?, bridgeCount = 0
+    defer { card?.closeSceneHost() }
+    TPCheckRestartBridge({
+        do {
+            if let old = card, old.parent === stack { try stack.removeCard(old) }
+            let next = try TPCardViewController(contentView: UIView(), configuration: configuration)
+            try stack.addCard(next)
+            card = next
+        } catch { failure = error }
+    }, {
+        guard let exact = card, exact.parent === stack else { return false }
+        stack.removeInvalidatedCard(exact)
+        return exact.isRetired && exact.parent == nil && exact.viewIfLoaded?.superview == nil
+    }, { count, message in
+        bridgeCount = count
+        if let message { failure = TPConfigurationError.invalid(message) }
+    })
+    if let failure { throw failure }
+    guard bridgeCount == 9 else { throw TPConfigurationError.invalid("restart bridge candidate count") }
+    let receipts = try TPRuntimeWindowHost.checkRestartReceipts(source: window, settings: settings,
+                                                               configuration: configuration)
+    guard receipts == 12 else { throw TPConfigurationError.invalid("restart receipt candidate count") }
+    print("TWINPANE_A59_RESTART_CANDIDATE_PASS bridge=9 receipts=12 realProcess=false realScene=false")
 }
