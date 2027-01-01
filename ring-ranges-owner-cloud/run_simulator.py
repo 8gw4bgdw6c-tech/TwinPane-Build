@@ -230,7 +230,10 @@ try:
     assert type(animation['checks']) is int and animation['checks']==8
     assert animation['closeRetiresSynchronously'] is True and animation['completionLeavesNoVisual'] is True
     assert animation['physicalFrameRateValidated'] is False and animation['realScene'] is False and animation['systemTouch'] is False
-    for marker in ('TWINPANE_SYSTEM_CARD_ROUTE_PASS panFixture=true systemTouch=false realScene=false',
+    for marker in ('TWINPANE_A56_SCENE_HANDOFF_PASS exact=true noncurrentPreserved=true realScene=false',
+                   'TWINPANE_A56_PAN_HANDOFF_PASS heldContact=true lostReset=true systemTouch=false',
+                   'TWINPANE_A56_ENTRY_PASS animationClock=true physicalFrameRate=false',
+                   'TWINPANE_SYSTEM_CARD_ROUTE_PASS panFixture=true systemTouch=false realScene=false',
                    'TWINPANE_QUIET_HIT_PASS button=false content=true sameCanvas=true simulatedScene=true',
                    'TWINPANE_TRIGGER_BASIS_OVERLAP_PASS directions=3 transforms=2 cardOverlap=true settingsBlocked=true systemTouch=false',
                    'TWINPANE_PASSIVE_CANVAS_HANDOFF_PASS preview=true cancel=false inverted=true realScene=false systemTouch=false',

@@ -104,11 +104,19 @@ import SwiftUI
         cold.mount(in: scratch, revision: cold.revision)
         try check(scratch.subviews.isEmpty && !cold.isMounted(in: scratch), "Synthetic first frame")
         let live = UIView()
+        var mounts = 0
+        cold.firstMount = {
+            guard cold.isMounted(in: scratch) else { return }
+            cold.firstMount = nil
+            mounts += 1
+        }
         cold.replace(with: [live])
         try check(scratch.subviews.count == 1 && live.superview === scratch &&
                   cold.isMounted(in: scratch), "Real content did not mount")
         cold.replace(with: [])
         try check(scratch.subviews.isEmpty, "A later empty snapshot replayed first launch")
+        cold.replace(with: [live])
+        try check(mounts == 1, "First real mount did not signal exactly once")
         cold.retire()
         for four in [false, true] {
             let prefs = try TPWindowPreferences(customRatioEnabled: false, ratioWeight: 17,
@@ -119,6 +127,33 @@ import SwiftUI
             #if TP_RING_STATE_CHECKS && TP_NATIVE_FIRST_MOUNT_TEST
             if !four { try await firstMount(config, in: stack, window: window) }
             #endif
+            if !four {
+                let panel = UIView(frame: values.initialFrame)
+                let cardRoot = UIView(frame: canvas.bounds)
+                for v in [panel, cardRoot] { v.isUserInteractionEnabled = false; canvas.addSubview(v) }
+                let start = CACurrentMediaTime()
+                let origin = CGPoint(x: 0.15, y: 0.5)
+                TPRuntimeWindowHost.animateEntry(panel, from: origin, layout: values, started: start)
+                TPRuntimeWindowHost.animateEntry(cardRoot, from: origin, layout: values, started: start)
+                if !UIAccessibility.isReduceMotionEnabled {
+                    let key = "TwinPane.firstEntry"
+                    guard let a = panel.layer.animation(forKey: key) as? CASpringAnimation,
+                          let b = cardRoot.layer.animation(forKey: key) as? CASpringAnimation,
+                          a.duration > 0, a.duration == b.duration,
+                          abs(panel.layer.convertTime(a.beginTime,to:nil) - cardRoot.layer.convertTime(b.beginTime,to:nil)) < 0.001,
+                          panel.transform == .identity, cardRoot.transform == .identity else {
+                        throw Failure.assertion("Lost entry timebase or changed layout")
+                    }
+                    cardRoot.layer.removeAnimation(forKey: key)
+                    TPRuntimeWindowHost.animateEntry(cardRoot, from: origin, layout: values, started: start - b.duration - 1)
+                    try check(cardRoot.layer.animation(forKey: key) == nil, "Finished preview replayed")
+                    print("TWINPANE_A56_ENTRY_PASS animationClock=true physicalFrameRate=false")
+                } else {
+                    try check(panel.layer.animation(forKey: "TwinPane.firstEntry") == nil, "Reduced motion ignored")
+                    throw Failure.assertion("Entry clock fixture requires Reduce Motion off")
+                }
+                panel.removeFromSuperview(); cardRoot.removeFromSuperview()
+            }
             try check(abs(values.gestureWidth - band) < 0.001, "wrong launch width")
             let button = UIButton(type: .system)
             button.setTitle("native", for: .normal)
@@ -305,6 +340,38 @@ import SwiftUI
                 try check(!active.floatingWithdrawn && !sibling.floatingWithdrawn && active.viewIfLoaded === oldRoot &&
                           active.holdsScene(target) && sibling.holdsScene(peer) && stack.currentCardID == active.floatingID &&
                           stack.floatingCards.isEmpty, "lost, replaced, reordered or promoted a first-open Scene")
+                try check(TPCheckSwitcherRegistration(), "Task card layout keys or submission gate")
+                let third = TPActionSceneFixture()
+                let incoming = try mount(third)
+                incoming.observeDamping(from: store)
+                incoming.didMountFirstLaunch()
+                let uuid = incoming.floatingID
+                let same = incoming.viewIfLoaded
+                let outstanding = UUID()
+                incoming.checkActivity(.launching(outstanding))
+                try check(!incoming.canRecallFromHandle(settings: store), "Unconfirmed launch allowed")
+                incoming.checkSceneEvent(outstanding, state: 1)
+                try check(incoming.floatingActivity == .launching(outstanding) && incoming.mountedLaunch?.phase == .content,
+                          "Accepted launch promoted without content receipt")
+                incoming.withdrawFloating()
+                try stack.returnFirstLaunch(incoming, from: CGPoint(x: 0.5, y: 0.5), settings: store) { false }
+                try check(incoming.floatingWithdrawn, "Stale selection recalled an entry")
+                try check(stack.currentBundleIdentifier == nil && stack.ungroupedFirstLaunch(uuid) === incoming &&
+                          stack.ungroupedFirstLaunch(active.floatingID) == nil, "First launch misidentified")
+                try check(try incoming.refreshForRing(settings: store), "Lost available first-launch layers")
+                try stack.returnFirstLaunch(incoming, from: CGPoint(x: 0.5, y: 0.5), settings: store) { true }
+                try check(!incoming.floatingWithdrawn && incoming.viewIfLoaded === same &&
+                          stack.currentCardID == uuid && stack.floatingCards.isEmpty, "Desktop recall replaced root")
+                incoming.withdrawFloating()
+                try stack.yieldToPrimary(NSObject())
+                try check(!incoming.isRetired, "Foreign primary removed a window")
+                try stack.yieldToPrimary(third)
+                try stack.yieldToPrimary(third)
+                try check(incoming.isRetired && same?.window == nil && incoming.parent == nil &&
+                          stack.ungroupedFirstLaunch(uuid) == nil && active.holdsScene(target) && sibling.holdsScene(peer) &&
+                          stack.ringWindowSnapshot().count == 2 && third.fullscreenRequests == 0, "Hidden scene resurfaced or peer lost")
+                try stack.beginSceneMount(third); stack.finishSceneMount(third)
+                print("TWINPANE_A56_SCENE_HANDOFF_PASS exact=true noncurrentPreserved=true realScene=false")
                 print("TWINPANE_HANDLE_GROUP_PASS sameBundle=true count=2 systemTouch=false realScene=false")
             }
             var refused=false

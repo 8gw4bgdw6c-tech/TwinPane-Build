@@ -6,6 +6,9 @@ import SwiftUI
 @MainActor
 enum TPTriggerBasisUIKitChecks {
     // Model an unrelated gesture-window tree. No system event is synthesized.
+    private final class QuickPan: UIPanGestureRecognizer {
+        override func velocity(in view: UIView?) -> CGPoint { CGPoint(x: 0, y: -501) }
+    }
     private final class WindowSample: UITouch {
         var source: UIWindow?
         var sample = CGPoint.zero
@@ -86,6 +89,44 @@ enum TPTriggerBasisUIKitChecks {
         guard !card.isWindowMiniaturized, !input.ownsSystemAction(pan, manager: manager) else {
             throw RingOwnedChecks.Failure.assertion("Cancel retained its card")
         }
+        // Two system recognizers admitted the same finger. Losing the first
+        // before the first movement cannot discard the other one's real Down.
+        let second = UIPanGestureRecognizer(target: nil, action: nil)
+        source.addGestureRecognizer(second)
+        func compete(_ alternateManager: AnyObject) throws {
+            guard hit(side), try send(.admit, .possible),
+                  try input.receive(.admit, recognizer: second, touch: contact, state: .possible,
+                                    participantActive: true, manager: alternateManager) else {
+                throw RingOwnedChecks.Failure.assertion("Cannot propose both recognizers")
+            }
+            try send(.down, .possible)
+            try input.receive(.down, recognizer: second, touch: contact, state: .possible,
+                              participantActive: true, manager: alternateManager)
+            contact.samplePhase = .moved
+            try send(.reset, .possible)
+        }
+        try compete(other)
+        guard !input.ownsSystemAction(second, manager: other) else {
+            throw RingOwnedChecks.Failure.assertion("Cancellation transferred to a foreign manager")
+        }
+        try compete(manager)
+        guard !input.ownsSystemAction(pan, manager: manager), input.ownsSystemAction(second, manager: manager) else {
+            throw RingOwnedChecks.Failure.assertion("Uncommitted pan lost its same-manager sibling")
+        }
+        setPoint(CGPoint(x: side.x+12,y: side.y+8))
+        try input.receive(.move, recognizer: second, touch: contact, state: .began, participantActive: true, manager: manager)
+        guard card.checkedPanPreview != nil else {
+            throw RingOwnedChecks.Failure.assertion("First began movement did not preview")
+        }
+        contact.samplePhase = .cancelled
+        try input.receive(.cancel, recognizer: second, touch: contact, state: .cancelled, participantActive: true, manager: manager)
+        guard card.checkedPanPreview == nil, card.checkedProjection?.displayFrame == f,
+              !input.ownsSystemAction(second, manager: manager) else {
+            throw RingOwnedChecks.Failure.assertion("Cancelled contact committed")
+        }
+        source.removeGestureRecognizer(second)
+        print("TWINPANE_A56_PAN_HANDOFF_PASS heldContact=true lostReset=true systemTouch=false")
+        try await settle()
         try start(side)
         contact.samplePhase = .moved
         setPoint(CGPoint(x: side.x + 3, y: side.y + 1)); try send(.move, .began)
@@ -132,6 +173,24 @@ enum TPTriggerBasisUIKitChecks {
         }
         try stack.removeCard(card)
         guard !hit(target) else { throw RingOwnedChecks.Failure.assertion("Retired card reclaimed point") }
+        let quick = try TPCardViewController(checkingApplication: app, configuration: config, asIcon: false)
+        try stack.addCard(quick)
+        try await settle()
+        let fast = QuickPan(target: nil, action: nil)
+        source.addGestureRecognizer(fast)
+        defer { source.removeGestureRecognizer(fast) }
+        guard hit(home), try input.receive(.admit, recognizer: fast, touch: contact, state: .possible,
+                    participantActive: true, manager: manager) else {
+            throw RingOwnedChecks.Failure.assertion("Missing quick home admission")
+        }
+        try input.receive(.down, recognizer: fast, touch: contact, state: .possible, participantActive: true, manager: manager)
+        contact.samplePhase = .ended
+        setPoint(CGPoint(x: home.x, y: home.y - 27))
+        try input.receive(.up, recognizer: fast, touch: contact, state: .ended, participantActive: true, manager: manager)
+        try input.receive(.reset, recognizer: fast, touch: contact, state: .possible, participantActive: true, manager: manager)
+        guard quick.isRetired && quick.parent == nil else {
+            throw RingOwnedChecks.Failure.assertion("Short upward release was treated as a tap")
+        }
         print("TWINPANE_SYSTEM_CARD_ROUTE_PASS panFixture=true systemTouch=false realScene=false")
     }
 
