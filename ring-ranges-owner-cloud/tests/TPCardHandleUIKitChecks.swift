@@ -101,15 +101,12 @@ import SwiftUI
         }
         let cold = TPCardContent([])
         let scratch = TPNativeCanvasView(referenceSize: screen.size, cornerRadius: 12)
-        let entrance = TPCardViewController.entrySurface(frame: scratch.bounds, radius: 12, icon: nil)
-        cold.entry = entrance
         cold.mount(in: scratch, revision: cold.revision)
-        try check(entrance.superview === scratch && !entrance.isUserInteractionEnabled &&
-                  !cold.owns(entrance) && !cold.isMounted(in: scratch), "Entry counted as app content")
+        try check(scratch.subviews.isEmpty && !cold.isMounted(in: scratch), "Synthetic first frame")
         let live = UIView()
         cold.replace(with: [live])
-        try check(entrance.superview == nil && cold.entry == nil && live.superview === scratch &&
-                  cold.isMounted(in: scratch), "Content did not replace entrance")
+        try check(scratch.subviews.count == 1 && live.superview === scratch &&
+                  cold.isMounted(in: scratch), "Real content did not mount")
         cold.replace(with: [])
         try check(scratch.subviews.isEmpty, "A later empty snapshot replayed first launch")
         cold.retire()

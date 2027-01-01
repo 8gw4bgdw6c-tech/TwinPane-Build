@@ -168,10 +168,10 @@ assert '[(id<TPSceneHostSceneAPI>)scene layerManager]' in layer_reader and '[man
 assert 'id layers = [manager layers];' in layer_reader and 'NSOrderedSet.class' in layer_reader and 'NSArray.class' in layer_reader
 assert 'for (id layer in layers)' in layer_reader and 'if (!TPHostIsKindOfClass(layer, layerClass)) {' in layer_reader
 assert 'UIAlertController' not in WINDOW_HOST and 'stack.present(' not in WINDOW_HOST
-assert WINDOW_HOST.count('owner.settingsPresenter == nil, owner.launchAlert == nil') == 3
-notice = WINDOW_HOST.split('private func showLaunchFailure(', 1)[1].split('private func clearLaunchAlert', 1)[0]
-assert 'label.isUserInteractionEnabled = false' in notice and 'launchAlert =' not in notice and 'label?.removeFromSuperview()' in notice
-assert 'window.hitTest(center, with: nil) === button' in WINDOW_HOST and 'target === owner.launchAlert && target.superview === owner.stack.viewIfLoaded' in WINDOW_HOST
+assert WINDOW_HOST.count('owner.settingsPresenter == nil, owner.launchTicket == nil') == 3
+notice=WINDOW_HOST.split('private func showLaunchFailure(',1)[1].split('private func clearLaunchWait',1)[0]
+assert 'label.isUserInteractionEnabled = false' in notice and 'label?.removeFromSuperview()' in notice
+assert not any(x in WINDOW_HOST+CANVAS for x in ('launchAlert','cancelWait','feedbackControl','revealLaunchCancel','launchEntrance'))
 assert 'homeSwipe(location:drag.location,' in CARD_RENDERER
 assert 'predictedEnd:drag.predictedEndLocation' in CARD_RENDERER
 assert 'homeSwipe(from:' not in CARD_RENDERER + GESTURE_CONTRACT
@@ -220,23 +220,22 @@ assert 'scene:didUpdateClientSettingsWithDiff:oldClientSettings:transitionContex
 assert 'sceneContentStateDidChange:' in first_launch and 'TPNativeSceneHost.stopObservingActivation(self, scene: scene)' in first_launch
 assert 'if try !TPNativeSceneHost.readActive(scene).boolValue' in first_launch and 'try sampler.sample(scene, bundleID: identifier)' in first_launch
 assert 'windowOwner, try TPRuntimeWindowHost.currentOwner() === windowOwner' in first_launch and 'configurationIsCurrent()' in first_launch
-assert 'let deadline = start + .seconds(10)' in WINDOW_HOST and 'DispatchTime.now() < deadline' in WINDOW_HOST
-wait = WINDOW_HOST.split('func observeFirstLaunch(', 1)[1].split('public enum ActionRequestError', 1)[0]
-assert wait.index('launchAlert = button') < wait.index('asyncAfter(deadline: deadline)') < wait.index('start + .milliseconds(450)') < wait.index('try self.revealLaunchCancel(')
-assert 'window.addSubview(button)' not in wait and 'self.launchTicket === ticket' in wait and 'ticket.failIfStillWaiting(error)' in wait
-assert 'button.setTitle("取消", for: .normal)' in WINDOW_HOST and '"xmark"' not in WINDOW_HOST
+wait=WINDOW_HOST.split('func observeFirstLaunch(',1)[1].split('public enum ActionRequestError',1)[0]
+assert wait.index('let deadline = start + .seconds(10)') < wait.index('launchTicket = ticket') < wait.index('asyncAfter(deadline: deadline)') < wait.index('ticket.failIfStillWaiting(')
+assert wait.count('self.launchTicket === ticket') == 2 and 'self.clearLaunchWait(ticket)' in wait
+assert not any(key in wait for key in ['UIButton','addSubview','reportLaunchFailure','showLaunchFailure','animateEntry'])
+assert 'Self.logAppLaunchFailure(error)' in wait and 'clearLaunchWait(ticket)' in WINDOW_HOST
 assert 'TPCardEdgeSurface(handle:handle,region:region,owner:content)' in CARD_RENDERER
 assert 'region.apply(to: view)' in CARD_RENDERER and '!contentPath.contains(point)' in CARD_RENDERER
 assert 'band.contains(point, using: .evenOdd)' in CARD_RENDERER
 assert 'source.convert(touch.location(in: source), to: scene.screen.fixedCoordinateSpace)' in WINDOW_HOST
 assert 'try launchShortcut(self, bundle, orientation, origin, stillSelected)' in INPUT
-assert wait.index('launchAlert = button') < wait.index('canvas.addSubview(entrance)') < wait.index('asyncAfter(deadline: deadline)')
-assert 'surface.isUserInteractionEnabled = false' in CARD_CONTROLLER and 'surface.accessibilityElementsHidden = true' in CARD_CONTROLLER
-assert 'entrance?.removeFromSuperview()' in WINDOW_HOST and 'let animateCard = waitingCompletion == nil' in first_launch
+assert 'takePreviewOrigin()' in WINDOW_HOST and 'let animateCard = !presentedPreview' in first_launch
 assert 'if animateCard, let origin { mounted.animateFirstEntry(from: origin) }' in first_launch
-assert 'canvas.addSubview(button)' in WINDOW_HOST and 'canvas.feedbackControl = button' in WINDOW_HOST
-assert 'canvas.convert(button.center, to: window)' in WINDOW_HOST
-panel = WINDOW_HOST.split('func showLaunchLayers(', 1)[1].split('private func revealLaunchCancel(', 1)[0]
+assert 'guard !presentedPreview else' in first_launch and 'presentedPreview = true' in first_launch
+assert not any(x in CARD_CONTROLLER+CARD_RENDERER+WINDOW_HOST for x in ('launchBanner','launch.remove','entrySurface','TwinPane.entry','scheduleLaunchNotice'))
+assert 'content.isMounted(in: root) else { return }' in CARD_CONTROLLER
+panel=WINDOW_HOST.split('func showLaunchLayers(',1)[1].split('func observeFirstLaunch(',1)[0]
 assert all(token in panel for token in ['guard !views.isEmpty','stack.beginSceneMount(scene)','frame.width < canvas.bounds.width','frame.height < canvas.bounds.height', 'panel.isUserInteractionEnabled = false', 'panel.accessibilityElementsHidden = true', 'panel.addSubview(view)', 'panel.clipsToBounds = true'])
 assert 'layers?.removeFromSuperview()' in WINDOW_HOST and 'TPRuntimeFirstLaunch.cancelPending(for: self)' in WINDOW_HOST
 assert 'BOOL suspended = YES;' in SCENE_HOST and 'Scene lost activation before initial dispatch.' in SCENE_HOST
@@ -357,12 +356,12 @@ for token in ["TPRuntimeSettingsEntry.makeHostStore", "store.apply(.setApplicati
 print("APPLE_SWIFT_TEST_SOURCE_PRESENT execution=NOT_RUN build=NOT_RUN privateLaunch=NOT_TESTED")
 
 # A40 semantic integration: source contracts, not UIKit/runtime evidence.
-panel = WINDOW_HOST.split('func showLaunchLayers(',1)[1].split('private func revealLaunchCancel(',1)[0]
+panel = WINDOW_HOST.split('func showLaunchLayers(',1)[1].split('func observeFirstLaunch(',1)[0]
 assert 'let canvas = stack.viewIfLoaded' in panel and 'synchronizeCanvasBasis() else' in panel
 assert 'canvas.addSubview(panel)' in panel and 'prior.superview === canvas' in panel
 assert 'window.addSubview(panel)' not in panel and 'window.insertSubview(panel' not in panel
 assert 'canvas.bounds.contains(frame)' in panel
-assert 'canvas.bringSubviewToFront(button)' in WINDOW_HOST
+assert 'canvas.bringSubviewToFront(button)' not in WINDOW_HOST
 assert 'self.window.bringSubviewToFront(label)' in WINDOW_HOST
 close = CARD_CONTROLLER.split('public func beginClosing(',1)[1].split('/// Owner-driven mini entry.',1)[0]
 fallback = close.split('withCapInsets: .zero) else {',1)[1].split('if retired { return true }',1)[0]
@@ -418,3 +417,14 @@ assert 'static let closeFlightDuration: TimeInterval = 0.28' in CARD_CONTROLLER
 assert 'UIView.animateKeyframes(withDuration: Self.closeFlightDuration' in close
 assert 'closeFlightDuration == 0.28' in animation
 print('A40_CLOSE_FLIGHT_DURATION_PASS configured=0.28 referenceResponse=0.25 SwiftExecuted=false deviceParity=false')
+
+assert 'point = start' in WINDOW_HOST and 'if !owner.cardContains(canvasPoint: start)' not in WINDOW_HOST
+assert 'if !handleRects.contains(where:' in INPUT and 'let route = cardHit(point, sample: sample)' in INPUT
+assert 'try deliverCard(route, event, input' in INPUT and 'sample === contact' in INPUT and 'proposal.down != nil' in INPUT
+assert 'route.current(in: stack)' in INPUT and 'self.cardRoute === route' in INPUT
+assert 'model.cardRegion(at:' in CARD_CONTROLLER and 'model.cardRegion(at:' in CARD_RENDERER
+assert CARD_RENDERER.count('model.panOwner == nil') == 3 and 'guard panOwner == nil' in model_source
+assert 'TPGestureContract.homePan(velocity)' in CARD_CONTROLLER and 'input.velocity(in: canvas)' in INPUT
+assert 'v.y < -400' in GESTURE_CONTRACT and 'v.y > 400' in GESTURE_CONTRACT and 'abs(v.x) < 2 * abs(v.y)' in GESTURE_CONTRACT
+assert 'cardRoute(in: borrowed' in cloud and 'TWINPANE_SYSTEM_CARD_ROUTE_PASS' in runner
+print('SYSTEM_CARD_ROUTE_STATIC_ONLY noSimulation=true')

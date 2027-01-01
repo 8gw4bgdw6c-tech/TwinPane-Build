@@ -211,7 +211,7 @@ try:
                        for line in lines if line.startswith('TWINPANE_APP_OVERRIDES_PASS ')]
     assert len(override_checks) == 1 and override_checks[0] and int(override_checks[0].group(1)) >= 14, override_checks
     phases=[line for line in lines if line.startswith('TWINPANE_PHASE ')]
-    assert phases==['TWINPANE_PHASE '+name for name in 'launch TPCardHandleUIKitChecks active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination banner directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardCornerChecks TPMiniPortChecks animation-lifecycle'.split()],phases
+    assert phases==['TWINPANE_PHASE '+name for name in 'launch TPCardHandleUIKitChecks active-scene-bootstrap handles-active handles-editing handles-restored state completion entry motion hosted destination quiet-launch directory carriers settings application-shortcuts edge-ranges ring-shortcuts card-gestures TPGesturePortChecks TPCardCornerChecks TPMiniPortChecks animation-lifecycle'.split()],phases
     assert r['applicationShortcutChecks']==66 and r['edgeRangeChecks']==136 and r['cardGestureChecks']==466,r
     assert r['ringShortcutFixture'] is True
     assert r['mountedHandles']==['active','editing','restored']
@@ -230,11 +230,13 @@ try:
     assert type(animation['checks']) is int and animation['checks']==8
     assert animation['closeRetiresSynchronously'] is True and animation['completionLeavesNoVisual'] is True
     assert animation['physicalFrameRateValidated'] is False and animation['realScene'] is False and animation['systemTouch'] is False
-    for marker in ('TWINPANE_TRIGGER_BASIS_OVERLAP_PASS directions=3 transforms=2 cardOverlap=true settingsBlocked=true systemTouch=false',
-                   'TWINPANE_PASSIVE_CANVAS_HANDOFF_PASS preview=true cancel=true inverted=true realScene=false systemTouch=false',
+    for marker in ('TWINPANE_SYSTEM_CARD_ROUTE_PASS panFixture=true systemTouch=false realScene=false',
+                   'TWINPANE_QUIET_HIT_PASS button=false content=true sameCanvas=true simulatedScene=true',
+                   'TWINPANE_TRIGGER_BASIS_OVERLAP_PASS directions=3 transforms=2 cardOverlap=true settingsBlocked=true systemTouch=false',
+                   'TWINPANE_PASSIVE_CANVAS_HANDOFF_PASS preview=true cancel=false inverted=true realScene=false systemTouch=false',
                    'TWINPANE_CANVAS_BASIS_PASS upright=true inverted=true editorBlocked=true scaledRejected=true opaqueRoot=true systemTouch=false',
                    'TWINPANE_OPEN_RECOVERY_PASS independent=true borrowed=true noTapTimeout=true realScene=false systemTouch=false',
-                   'TWINPANE_LAYERS_FIRST_PASS passive=true delayedCancel=true noModal=true fixtureLayers=true realScene=false',
+                   'TWINPANE_LAYERS_FIRST_PASS passive=true delayedCancel=false noModal=true fixtureLayers=true realScene=false',
                    'TWINPANE_RING_ADMISSION_PASS checks=64 systemTouch=false',
                    'TWINPANE_CLOSED_EDITOR_RING_PASS visibleBeforeUp=true partialSource=true shortcuts=2 systemTouch=false',
                    'TWINPANE_BORROWED_WINDOW_PASS rootPreserved=true restoredApps=2 transparentCenter=true localVisibleBeforeUp=true privateWindow=false',
