@@ -51,7 +51,7 @@ final class TPCardGestureFixture: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if testsHandle, let scene = view.window?.windowScene, scene.activationState != .foregroundActive {
+        if let scene = view.window?.windowScene, scene.activationState != .foregroundActive {
             NotificationCenter.default.addObserver(self, selector: #selector(mountWhenActive),
                 name: UIScene.didActivateNotification, object: scene)
             return
@@ -60,8 +60,10 @@ final class TPCardGestureFixture: UIViewController {
     }
 
     @objc private func mountWhenActive() {
-        guard !mountAttempted else { return }
+        guard !mountAttempted, let scene = view.window?.windowScene,
+              scene.activationState == .foregroundActive else { return }
         mountAttempted = true
+        print("TWINPANE_FIXTURE_ADMISSION session=\(scene.session.persistentIdentifier) sceneState=\(scene.activationState.rawValue) uptime=\(ProcessInfo.processInfo.systemUptime)")
         do {
             try mount()
             timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
@@ -182,6 +184,7 @@ final class TPCardGestureFixture: UIViewController {
             card.isWindowMiniaturized ? 1 : 0, card.isRetired ? 1 : 0, clicks,
             Double(scroller?.contentOffset.y ?? 0), sceneFixture?.fullscreenRequests ?? 0,
             settings?.preferences.fourEdges == true ? 1 : 0) + ";" + card.checkedRelease
+        telemetry.text?.append(";active=\(view.window?.windowScene?.activationState == .foregroundActive ? 1 : 0)")
         if let root = card.viewIfLoaded as? TPCardRootView {
             telemetry.text?.append(";" + root.hitProbe)
         }

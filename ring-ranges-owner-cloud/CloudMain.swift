@@ -16,6 +16,7 @@ enum CloudMain {
 @MainActor
 final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
+    private var checksStarted = false
 
     private var onMainThread: Bool { Thread.isMainThread }
 
@@ -39,6 +40,14 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
         setbuf(stdout, nil)
         print("TWINPANE_PHASE launch")
         NSLog("[TwinPaneCloud] waiting for the test UIWindowScene")
+        return true
+    }
+
+    func startChecksOnce(from sourceScene: UIScene, window sourceWindow: UIWindow?) {
+        guard !checksStarted else { return }
+        checksStarted = true
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let trace = documents.appendingPathComponent("checks.stdout")
         Task { @MainActor in
             var result: [String: Any]
             let code: Int32
@@ -48,9 +57,14 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                     try await Task.sleep(nanoseconds: 50_000_000)
                     waits += 1
                 }
+                print("TWINPANE_SCENE_BOOTSTRAP waits=\(waits) hasWindow=\(self.window != nil) hasWindowScene=\(self.window?.windowScene != nil) state=\(String(describing: self.window?.windowScene?.activationState.rawValue)) sourceWindowMatches=\(self.window === sourceWindow) sourceSceneMatches=\(self.window?.windowScene === sourceScene) uptime=\(ProcessInfo.processInfo.systemUptime)")
                 guard let window = self.window, let scene = window.windowScene,
                       scene.activationState == .foregroundActive else {
                     throw RingOwnedChecks.Failure.assertion("Missing active simulator UIWindowScene")
+                }
+                guard window === sourceWindow,
+                      scene === sourceScene else {
+                    throw RingOwnedChecks.Failure.assertion("Simulator Scene bootstrap handoff mismatch")
                 }
                 try TPCardContentChecks.checkShortSceneFit()
                 print("TWINPANE_SHORT_SCENE_HOST_PASS simulatedScene=true clientBounds=false")
@@ -152,7 +166,6 @@ final class CloudTestDelegate: UIResponder, UIApplicationDelegate {
                 exit(2)
             }
         }
-        return true
     }
 }
 
@@ -168,6 +181,11 @@ final class CloudTestSceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
         (UIApplication.shared.delegate as? CloudTestDelegate)?.window = window
+    }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        NSLog("[TwinPaneCloud] scene-active session=\(scene.session.persistentIdentifier) state=\(scene.activationState.rawValue) uptime=\(ProcessInfo.processInfo.systemUptime)")
+        (UIApplication.shared.delegate as? CloudTestDelegate)?.startChecksOnce(from: scene, window: window)
     }
 }
 

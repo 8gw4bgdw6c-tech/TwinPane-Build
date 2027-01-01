@@ -9,7 +9,7 @@ final class TPOuterCardUITests: XCTestCase {
                                  "TP_CARD_HANDLE": handle ? "1" : "0", "TP_CARD_RADIUS": "\(radius)"]
         app.launch()
         XCTAssertTrue(app.staticTexts["tp.card.fixture.state"].waitForExistence(timeout: 10))
-        wait(app) { $0["w", default: 0] > 100 }
+        wait(app) { $0["w", default: 0] > 100 && $0["active"] == 1 }
         return app
     }
     private func state(_ app: XCUIApplication) -> [String: Double] {
