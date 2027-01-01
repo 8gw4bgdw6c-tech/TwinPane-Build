@@ -112,12 +112,7 @@ try:
     script=script.replace('/usr/bin/clang++',str(tool/'clang++')).replace('/usr/bin/clang ',clang+' ').replace('/usr/bin/swiftc',str(tool/'swiftc'))
     (S/'test-simulator.sh').write_text(script);(O/'GENERATED_SCRIPT.sh').write_text(script)
     run('xcode',['xcodebuild','-version']);run('swift',[str(tool/'swiftc'),'--version'])
-    run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.3','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
-    app=O/'TwinPaneChecks.app';app.mkdir();executable=app/'TwinPaneChecks'
-    shutil.copyfile(S/'build/state-tests/RingOwnedChecks',executable);executable.chmod(0o755)
-    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.3','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False,'UISceneConfigurations':{'UIWindowSceneSessionRoleApplication':[{'UISceneConfigurationName':'TwinPaneCloud','UISceneDelegateClassName':'TwinPaneRingChecks.CloudTestSceneDelegate'}]}}}
-    (app/'Info.plist').write_bytes(plistlib.dumps(plist,sort_keys=True))
-    run('codesign-simulator-shell',['codesign','--force','--sign','-',str(app)])
+    # Start the single destination early. Keep bootstatus after compilation and before install.
     runtime_info=json.loads(run('runtimes',['xcrun','simctl','list','runtimes','--json']))
     runtimes=[r for r in runtime_info['runtimes'] if r.get('isAvailable') and r['version']=='18.5' and r['identifier'].startswith('com.apple.CoreSimulator.SimRuntime.iOS-')]
     assert len(runtimes)==1,runtime_info;runtime=runtimes[0]
@@ -125,7 +120,14 @@ try:
     device_type=next(t for t in types if t['name']=='iPhone 16')
     udid=run('create',['xcrun','simctl','create','TwinPaneCloudChecks',device_type['identifier'],runtime['identifier']]).strip()
     result.update({'simulatorUDID':udid,'runtime':runtime,'target':target,'sdk_version':version})
-    run('boot',['xcrun','simctl','boot',udid]);run('bootstatus',['xcrun','simctl','bootstatus',udid,'-b'],timeout=480)
+    run('boot',['xcrun','simctl','boot',udid])
+    run('compile',['sh','test-simulator.sh'],cwd=S,env={**os.environ,'SDK':sdk,'TP_MIN_IOS':'16.3','TP_SIM_TARGET':target,'PATH':str(tool)+':'+os.environ['PATH']},timeout=900)
+    app=O/'TwinPaneChecks.app';app.mkdir();executable=app/'TwinPaneChecks'
+    shutil.copyfile(S/'build/state-tests/RingOwnedChecks',executable);executable.chmod(0o755)
+    plist={'CFBundleIdentifier':'com.twinpane.cloud-state-checks','CFBundleExecutable':'TwinPaneChecks','CFBundleName':'TwinPaneChecks','CFBundlePackageType':'APPL','CFBundleShortVersionString':'1.0','CFBundleVersion':'1','MinimumOSVersion':'16.3','LSRequiresIPhoneOS':True,'UIDeviceFamily':[1],'UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False,'UISceneConfigurations':{'UIWindowSceneSessionRoleApplication':[{'UISceneConfigurationName':'TwinPaneCloud','UISceneDelegateClassName':'TwinPaneRingChecks.CloudTestSceneDelegate'}]}}}
+    (app/'Info.plist').write_bytes(plistlib.dumps(plist,sort_keys=True))
+    run('codesign-simulator-shell',['codesign','--force','--sign','-',str(app)])
+    run('bootstatus',['xcrun','simctl','bootstatus',udid,'-b'],timeout=480)
     run('install',['xcrun','simctl','install',udid,str(app)])
     container=Path(run('container',['xcrun','simctl','get_app_container',udid,plist['CFBundleIdentifier'],'data']).strip())
     documents=container/'Documents'
@@ -216,7 +218,7 @@ try:
     assert r['ringShortcutFixture'] is True
     assert r['mountedHandles']==['active','editing','restored']
     assert lines.count('TWINPANE_CARD_RELEASE_PASS combinations=16 realScene=false systemTouch=false')==1
-    assert type(r['TPGesturePortChecks']) is int and r['TPGesturePortChecks']==100 and lines.count('TWINPANE_TPGesturePortChecks_PASS count=100')==1, 'TPGesturePortChecks'
+    assert type(r['TPGesturePortChecks']) is int and r['TPGesturePortChecks']==101 and lines.count('TWINPANE_TPGesturePortChecks_PASS count=101')==1, 'TPGesturePortChecks'
     assert type(r['TPCardHandleUIKitChecks']) is int and r['TPCardHandleUIKitChecks']==2 and lines.count('TWINPANE_TPCardHandleUIKitChecks_PASS count=2')==1, 'TPCardHandleUIKitChecks'
     assert lines.count('TWINPANE_HANDLE_GROUP_PASS sameBundle=true count=2 systemTouch=false realScene=false')==1
     for four in ('false', 'true'):
@@ -232,6 +234,7 @@ try:
     assert animation['physicalFrameRateValidated'] is False and animation['realScene'] is False and animation['systemTouch'] is False
     for marker in ('TWINPANE_A56_SCENE_HANDOFF_PASS exact=true noncurrentPreserved=true realScene=false',
                    'TWINPANE_A56_PAN_HANDOFF_PASS heldContact=true lostReset=true systemTouch=false',
+                   'TWINPANE_A57_HOME_PAN_PASS noMove=false changedOnly=false began=true systemTouch=false',
                    'TWINPANE_A56_ENTRY_PASS animationClock=true physicalFrameRate=false',
                    'TWINPANE_SYSTEM_CARD_ROUTE_PASS panFixture=true systemTouch=false realScene=false',
                    'TWINPANE_QUIET_HIT_PASS button=false content=true sameCanvas=true simulatedScene=true',
@@ -302,6 +305,11 @@ try:
     unchanged={n:h for n,h in m['stage_files'].items() if n not in ('ui/Tests/RingOwnedChecks.swift','ui/TPSettingsRoot.swift')}
     assert sha((S/'ui/TPSettingsRoot.swift').read_bytes())==sha(observed_text.encode())
     for n,h in unchanged.items():assert sha((S/n).read_bytes())==h,n
+    (O/'BEFORE_UI.json').write_text(json.dumps({
+        'status':'STATE_VERIFIED_UI_PENDING', 'utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),
+        'receipt_sha256':sha(raw), 'stage_seal':m['stage_seal_sha256'], 'simulatorUDID':udid,
+        'commands':[{k:c[k] for k in ('label','seconds','exit')} for c in commands]
+    },indent=2)+'\n')
     ui_started=True
     run_touch_suite()
     result.update({'status':'REAL_IOS_SIMULATOR_STATE_ASSERTIONS_PASS','receipt':r,'original_stage_sources_verified':m['stage_files'],

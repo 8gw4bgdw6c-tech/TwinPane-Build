@@ -110,8 +110,8 @@ import SwiftUI
         try check(TPSystemRingInput.selectsItem(slots, pinned: true, index: 3), "app fell through to flick")
         try check(!TPSystemRingInput.selectsItem(slots, pinned: false, index: 2), "unpinned tool claimed release")
         try check(!TPSystemRingInput.selectsItem(slots, pinned: true, index: 999), "sentinel claimed release")
-        // The A43 gesture was delivered, but its actual predicted travel did not qualify.
-        for dy in [-198.4043370664856, -200.0, 200.0] {
+        // Delivered A43 and Run139 releases; neither predicted enough travel to act.
+        for dy in [-198.4043370664856, -37.97906616951053, -200.0, 200.0] {
             try check(TPGestureContract.homeSwipe(location: .zero, predictedEnd: CGPoint(x: 0, y: dy)) == nil,
                       "non-flick took Home action")
         }

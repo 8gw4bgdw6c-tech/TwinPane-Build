@@ -179,18 +179,34 @@ enum TPTriggerBasisUIKitChecks {
         let fast = QuickPan(target: nil, action: nil)
         source.addGestureRecognizer(fast)
         defer { source.removeGestureRecognizer(fast) }
-        guard hit(home), try input.receive(.admit, recognizer: fast, touch: contact, state: .possible,
-                    participantActive: true, manager: manager) else {
-            throw RingOwnedChecks.Failure.assertion("Missing quick home admission")
+        // Identical 27pt travel and -501pt/s release, with three different move histories.
+        let starts: [UIGestureRecognizer.State?] = [nil, .changed, .began]
+        for move in starts {
+            guard hit(home), try input.receive(.admit, recognizer: fast, touch: contact, state: .possible,
+                        participantActive: true, manager: manager) else {
+                throw RingOwnedChecks.Failure.assertion("Missing quick home admission")
+            }
+            try input.receive(.down, recognizer: fast, touch: contact, state: .possible, participantActive: true, manager: manager)
+            if let move {
+                contact.samplePhase = .moved
+                setPoint(CGPoint(x: home.x, y: home.y - 15))
+                try input.receive(.move, recognizer: fast, touch: contact, state: move, participantActive: true, manager: manager)
+            }
+            contact.samplePhase = .ended
+            setPoint(CGPoint(x: home.x, y: home.y - 27))
+            try input.receive(.up, recognizer: fast, touch: contact, state: .ended, participantActive: true, manager: manager)
+            try input.receive(.reset, recognizer: fast, touch: contact, state: .possible, participantActive: true, manager: manager)
+            if move != .began {
+                guard !quick.isRetired, !quick.isWindowMiniaturized, quick.parent === stack,
+                      quick.checkedPanPreview == nil, !input.ownsSystemAction(fast, manager: manager) else {
+                    throw RingOwnedChecks.Failure.assertion("Unbegun Home release took a card action")
+                }
+            }
         }
-        try input.receive(.down, recognizer: fast, touch: contact, state: .possible, participantActive: true, manager: manager)
-        contact.samplePhase = .ended
-        setPoint(CGPoint(x: home.x, y: home.y - 27))
-        try input.receive(.up, recognizer: fast, touch: contact, state: .ended, participantActive: true, manager: manager)
-        try input.receive(.reset, recognizer: fast, touch: contact, state: .possible, participantActive: true, manager: manager)
         guard quick.isRetired && quick.parent == nil else {
             throw RingOwnedChecks.Failure.assertion("Short upward release was treated as a tap")
         }
+        print("TWINPANE_A57_HOME_PAN_PASS noMove=false changedOnly=false began=true systemTouch=false")
         print("TWINPANE_SYSTEM_CARD_ROUTE_PASS panFixture=true systemTouch=false realScene=false")
     }
 

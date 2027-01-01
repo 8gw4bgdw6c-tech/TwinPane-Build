@@ -71,7 +71,7 @@
     "source/TPShortcutAdjustment.swift": "c716ea6bc50585250d035de2c2288ec533e044932f1b6da0ba8b814c098a55f6",
     "source/TPShortcutAdjustmentController.swift": "dec19dd97ee37e8b2da8a209a760efc8c533d7211c98a550bfc352e50065a443",
     "source/TPShortcutSearchController.swift": "907b91fbc8133a36312b1c2240d2f8e9589c613bad26019e3f274b23a7ec2641",
-    "source/TPSystemRingInput.swift": "a1aa024ed9853fe63d7fb7bc03bb1247ff5d70712273691e757d7a0485d4974b",
+    "source/TPSystemRingInput.swift": "33ceccf0e7bd6444766c6da7a6497218f7edfb90eea0fcaee2a794cb34630d1b",
     "source/TPWindowConfiguration.swift": "5337070432cf9b6502ff711add13857fcbef534a665d6f45f35ae98a255de1b6",
     "source/TPWindowModel.swift": "33ad3567b7d59cc94f24ddb266a2dbbb386e6386568dc81b14318a2213b723a9",
     "source/TPWindowPreferences.swift": "2368d1a39ee4dd3d69e321ac75bde0fb26dee7bebf1e7a87b8d44a8868297b1d",
@@ -124,5 +124,5 @@
     "ui/Tests/TPShortcutSearchChecks.swift": "b8bbbfe8f06a58c8a2d41c0ea084c02bf248e2cc511349455b62dfcc600c7764",
     "ui/Tests/TPSystemShortcutChecks.swift": "e40b3326645f03eafbf8600041c1c7cbb25331ca66438944e202528cf2fe553b"
   },
-  "stage_seal_sha256": "3fa6c2a5d9d7897c532d757ea12ee6d8700c5125e39ba14765ec37838d5e11f8"
+  "stage_seal_sha256": "1813f0a75964842420daf65702cb1d54e344bcc31a1bc9b2697da3be75efa935"
 }
