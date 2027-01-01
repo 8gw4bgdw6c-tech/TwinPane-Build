@@ -265,7 +265,7 @@ try:
     assert ring_line is not None and re.fullmatch(r'RING_OWNED_SWIFT_CHECKS_PASS count=\d+ realSwift=true canvasHitTests=true hooks=false',ring_line),ring_line
     assert int(re.search(r'count=(\d+)',ring_line).group(1))==r['assertions'],(ring_line,r['assertions'])
     assert len([line for line in r['checksOutput'].splitlines() if line.startswith('ORIGINAL_SETTING_BRIDGE_PASS ')])==1
-    assert lines.count('ORIGINAL_LAYER_CONTENT_PASS checks=28 orderedViews=true emptyTransparent=true')==1
+    assert lines.count('ORIGINAL_LAYER_CONTENT_PASS checks=39 orderedViews=true emptyTransparent=true')==1
     assert lines.count('TWINPANE_EXISTING_WAIT_PASS simulatedScene=true')==1
     assert lines.count('TWINPANE_TERMINAL_CLOSE_PASS checks=3 localUIKit=true realScene=false')==1
     for marker in ['TWINPANE_CORNER_ARBITRATION_PASS checks=185 systemTouch=false restart=false',
